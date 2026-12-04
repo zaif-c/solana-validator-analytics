@@ -4,7 +4,7 @@ v3 analyzes a frozen history of validator behavior before Votor: Trillium's
 per-validator, per-epoch data for epochs 703-1063. Only `src.fetch` touches the
 network; every other stage reads files on disk.
 
-Decisions behind these values are in CONTEXT.md (decision log) and docs/.
+Column and data definitions are in docs/. "Decision #N" comments refer to the project's internal decision log.
 """
 from __future__ import annotations
 

@@ -234,7 +234,7 @@ Each epoch, the chart takes the weakest 10% of validators by vote-credit efficie
 ## 8. Caveats
 
 - **Data source:** all values come from one source (Trillium), checked internally but not against an independent source. Jito's on-chain validator history is noted as a later cross-check.
-- **Location:** location is Trillium's IP geolocation of each validator's network address. It shows where the server is, not who runs it. It occasionally glitches: in epochs 913–916 and 1018, about 18 validators (7.6% of stake) flip from TeraSwitch to Limestone Networks and change country, then flip back. This produces the single-epoch dips in Figure 8 and the spikes in Figure 10. These values are left as reported (decision #34) and will be revisited before relay tiers, where they matter more.
+- **Location:** location is Trillium's IP geolocation of each validator's network address. It shows where the server is, not who runs it. It occasionally glitches: in epochs 913–916 and 1018, about 18 validators (7.6% of stake) flip from TeraSwitch to Limestone Networks and change country, then flip back. This produces the single-epoch dips in Figure 8 and the spikes in Figure 10. These values are left as reported and will be revisited before relay tiers, where they matter more.
 - **Validators, not operators:** operator-level concentration is not measured.
 - **Client families:** the families follow verified code lineage. Counting Frankendancer as Firedancer, and Harmonic and Jito_BAM as Agave, are judgment calls that affect Section 4.
 - **The 18 epochs with missing vote data** (877–935) are left out of the participation and timeliness lines, because the missing validators are mostly large ones. They aren't a random sample.

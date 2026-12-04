@@ -6,9 +6,9 @@ Column definitions for the v3 analysis tables written by `python -m src.panel` u
 
 General rules:
 - **Null means unknown.** Nothing is imputed, and a null is never read as zero.
-- **Raw values are never changed.** Problems are recorded in `flag_*` columns. For the three vote metrics, the corrected value the analysis uses sits in its own column beside the raw one (decision #29, below).
+- **Raw values are never changed.** Problems are recorded in `flag_*` columns. For the three vote metrics, the corrected value the analysis uses sits in its own column beside the raw one (see "Analysis-ready vote metrics" below).
 - **One row per (epoch, node).** A node is linked across epochs through shared identities and vote accounts (see `node_id`).
-- **Population:** `in_population` marks validators with at least one leader slot and stake > 0 in the epoch (decision #24). Other rows stay in the file, marked, and are set aside by the analysis.
+- **Population:** `in_population` marks validators with at least one leader slot and stake > 0 in the epoch. Other rows stay in the file, marked, and are set aside by the analysis.
 
 ## `panel.parquet`
 
@@ -47,11 +47,11 @@ General rules:
 
 | Column | Type | Source / derivation | Notes |
 |---|---|---|---|
-| `voted_slots` | Int64 | `voted_slots` | Wrong in several epochs (see the flags and CONTEXT.md §7). Raw; the corrected count lives in `participation`. |
+| `voted_slots` | Int64 | `voted_slots` | Wrong in several epochs (see the flags, and "Problem epochs" in `trillium-data-reference.md`). Raw; the corrected count lives in `participation`. |
 | `vote_credits` | Int64 | `vote_credits` | Source not documented by Trillium; differs from `epoch_credits` from epoch 963. Used only through credits per voted slot. |
-| `epoch_credits` | Int64 | `epoch_credits` | **On-chain TVC-weighted vote credits** (Trillium appendix). Source of efficiency (decision #31). |
+| `epoch_credits` | Int64 | `epoch_credits` | **On-chain TVC-weighted vote credits** (Trillium appendix). Source of efficiency. |
 
-**Analysis-ready vote metrics (decision #29).** Each has three columns. Later stages read only the plain name.
+**Analysis-ready vote metrics.** Each has three columns. Later stages read only the plain name.
 - `<metric>`: the value to use, for every row.
 - `<metric>_raw`: the value straight from the raw fields.
 - `<metric>_source`: what was done to it:
@@ -76,7 +76,7 @@ A row whose participation or credits per voted slot is dropped as impossible los
 | `client_type_raw` | str | `client_type` | `"Name (code)"`, unchanged |
 | `client_name` | str | Parsed name | `Unknown (...)` → null |
 | `client_code` | str | Parsed code | Not used for mapping: codes are reused across names (9, 11) |
-| `client_family` | str | `config.CLIENT_FAMILY[client_name]` | `Agave` or `Firedancer` (Frankendancer counts as Firedancer, decision #26; Harmonic_Major too, decision #32); `unmapped` for any name not in the map (the checks stop the build above 0.5% of stake) |
+| `client_family` | str | `config.CLIENT_FAMILY[client_name]` | `Agave` or `Firedancer` (Frankendancer and Harmonic_Major count as Firedancer); `unmapped` for any name not in the map (the checks stop the build above 0.5% of stake) |
 | `version` | str | `version` | `[NULL]` → null |
 | `version_scheme` | str | Derived from `version` | `agave` (majors 1–4), `firedancer` (0.x, or calendar-style majors ≥ 20 such as 26.9.x) or `other`. Used to verify client families. |
 

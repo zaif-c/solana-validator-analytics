@@ -151,7 +151,7 @@ These come from a probe of the sampled `validator_rewards` files at epochs 700, 
   - This is missing data, not downtime.
   - Reading null as 0 would mark them as offline. Dropping them silently would bias that epoch's stake-weighted reliability.
 - Other epochs have 2–11 null-vote rows. Those are mostly tiny validators with no leader slots.
-- **`epoch_credits` vs `vote_credits` (corrected after the full run).** The sample gaps above (median −1 at 900) were missing-vs-present noise. Over all population rows the two are **identical in 703–962** and diverge from **963** (up to 2–5% of the maximum; Spearman 0.29–0.62 in 963–1000). The appendix defines `epoch_credits` as the **on-chain TVC-weighted credits**; `vote_credits` has no stated source and pairs with `voted_slots` (`avg_credit_per_voted_slot` = `vote_credits ÷ voted_slots` to 5e-6). v3 uses `epoch_credits` for efficiency and keeps credits per voted slot on `vote_credits` (decision #31).
+- **`epoch_credits` vs `vote_credits` (corrected after the full run).** The sample gaps above (median −1 at 900) were missing-vs-present noise. Over all population rows the two are **identical in 703–962** and diverge from **963** (up to 2–5% of the maximum; Spearman 0.29–0.62 in 963–1000). The appendix defines `epoch_credits` as the **on-chain TVC-weighted credits**; `vote_credits` has no stated source and pairs with `voted_slots` (`avg_credit_per_voted_slot` = `vote_credits ÷ voted_slots` to 5e-6). v3 uses `epoch_credits` for efficiency and keeps credits per voted slot on `vote_credits`.
 
 **Sentinel values that aren't null.**
 - `provider` = `""` (empty string): 4 rows at 951 and 12 at 1000. These are Cherry and ServeTheWorld ASNs that are labeled elsewhere.
@@ -184,7 +184,7 @@ These come from a probe of the sampled `validator_rewards` files at epochs 700, 
 
 ### Client families (verified 2026-12-03)
 
-`client_type` names are mapped to one family column (decision #26). Each lineage was checked two ways:
+`client_type` names are mapped to one family column. Each lineage was checked two ways:
 1. **Public sources:**
    - Paladin is a fork of Jito-Solana and is now reported defunct ([Blockworks](https://blockworks.co/news/inside-solanas-expanding-client-stack), [Solana Compass](https://solanacompass.com/projects/paladin)).
    - Rakurai is a Jito-Solana fork with its own scheduler ([Solana Compass](https://solanacompass.com/projects/rakurai_io)).
@@ -198,15 +198,15 @@ These come from a probe of the sampled `validator_rewards` files at epochs 700, 
 | Harmonic | Agave | Versions: 2,097 Agave-scheme rows vs 45. The Firedancer builds have their own names. |
 | Raiku | Agave | Versions: all 25 rows Agave-scheme |
 | Firedancer, FireBAM, FD_Harmonic, Harmonic_Firedancer | Firedancer | Names + versions (mostly 0.x) |
-| Frankendancer, FrankenBAM, Harmonic_Frankendancer | Firedancer | Decision #26; versions 0.x |
+| Frankendancer, FrankenBAM, Harmonic_Frankendancer | Firedancer | Built by the Firedancer team; versions 0.x |
 | Harmonic_Major | Firedancer | Trillium's earlier name for code 9 (epochs 954–1026); renamed `Harmonic_Firedancer` at 1027 (appendix). Versions `0.1.x`, `26.8.2`. |
 | `Unknown (null)`, `Unknown (21)` and other `Unknown (…)` | null | Unknown client |
 
-About 1.25% of population rows (after the 26.x fix, decision #32) report a version from the other codebase than their client name, for example a `Jito_Labs` row with a `0.x` version. The two fields may be collected at different times. These rows are flagged (`flag_version_family_mismatch`); the family follows the name.
+About 1.25% of population rows (counting 26.x calendar versions as Firedancer) report a version from the other codebase than their client name, for example a `Jito_Labs` row with a `0.x` version. The two fields may be collected at different times. These rows are flagged (`flag_version_family_mismatch`); the family follows the name.
 
 ### Problem epochs found in the full window (2026-12-03)
 
-See CONTEXT.md §7 "What the first full run found" for the table, and the decision on handling (open). In short:
+How each is handled is in `panel-dictionary.md` ("Analysis-ready vote metrics") and the report's method section. In short:
 - `voted_slots` is wrong network-wide in 869 and 949 (uniform undercount), 950 (zero), 951–962 (non-uniform undercount) and 1024–1037 (slight overcount).
 - `vote_credits` is unaffected in all of them.
 - Vote fields are missing for > 1% of stake in 20 epochs in 877–987, with `epoch_credits` present. 987 is missing for 99.99% of stake.
