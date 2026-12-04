@@ -1,12 +1,12 @@
 # Solana Validator Analytics — v3
 
-> **This is the `v3` branch.** Each version of the project has its own branch:
+> **This is v3, the current version.** It lives on the `v3` branch, and `main` points to the same work. Each version of the project has its own branch:
 >
 > | Branch | Version |
 > |---|---|
 > | [`v1`](https://github.com/zaif-c/solana-validator-analytics/tree/v1) | The original PSTAT 135 course project: a single Colab notebook run on GCP, plus the final paper. Archived. |
 > | [`v2`](https://github.com/zaif-c/solana-validator-analytics/tree/v2) | v1 ported to a local, staged, re-runnable pipeline with corrected data cleaning. Archived. |
-> | **`v3`** (this branch) | A frozen history of validator behavior **before Votor** (epochs 703–1063), analyzed as the pool of candidate Rotor relays. **In progress.** |
+> | **`v3`** (this version; also `main`) | A frozen history of validator behavior **before Votor** (epochs 703–1063), analyzed as the pool of candidate Rotor relays. **In progress.** |
 > | `v4` (planned) | The **Votor era** (epoch 1064 onward): a pipeline that collects live data at regular intervals and re-runs the analysis each time. |
 
 ## Where things are

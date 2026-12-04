@@ -9,7 +9,7 @@ Full working notes for the project: why v3 exists, what it covers, what has been
 | `README.md` | Public-facing summary of the branch: scope, status, how to run, credits |
 | `CONTEXT.md` (this file) | Everything: history, scope, plans, open questions (decisions are in `docs/decisions.md`) |
 | `reports/v3-descriptive-history.md` | The descriptive-history report, with its figures in `reports/figures/` |
-| `docs/decisions.md` | The decision log: every decision with alternatives and reasons, numbered (#1–#34) |
+| `docs/decisions.md` | The decision log: every decision with alternatives and reasons, numbered (#1–#35) |
 | `docs/good-relay-definition.md` | The agreed definition of a good relay, its dimensions, eligibility, the proposed percentile scoring and its nuances, stake as the baseline, limits |
 | `docs/trillium-data-reference.md` | Trillium API facts, field meanings, which epochs carry which fields, known corrections, the Votor boundary, license and attribution |
 | `docs/panel-dictionary.md` | Every column of the analysis table: source field, derivation, units, null meaning, flags; the checks outputs |
@@ -25,13 +25,13 @@ Last major revision: **2026-12-03**. The scope was redefined: v3 = frozen histor
 |---|---|---|---|---|
 | **v1** | `v1` | PSTAT 135 course project. Clustered vote accounts into behavioral archetypes (PCA + K-means, k=6). Includes the final paper. | BigQuery `bigquery-public-data.crypto_solana_mainnet_us.Accounts`, one Colab notebook on GCP | Archived. Cleaning bugs: wrong dedup key, one efficiency denominator across eras, dead accounts left in. Not re-runnable. |
 | **v2** | `v2` | v1 ported to a local, cached, staged pipeline with corrected cleaning. 4,159 active validators, silhouette 0.567. No paper. | The same BigQuery table | Archived. Each validator's "latest" row is mostly from 2021–2023, and vote-account credits stopped meaning the same thing after Votor. |
-| **v3** | `v3` (this folder) | **A frozen history of validator behavior before Votor, analyzed as the pool of Rotor relay candidates.** First a descriptive history, then relay tiers. | Trillium API, epochs **703–1063** | **In progress.** Scope redefined 2026-12-03. |
+| **v3** | `v3`, also `main` (this folder) | **A frozen history of validator behavior before Votor, analyzed as the pool of Rotor relay candidates.** First a descriptive history, then relay tiers. | Trillium API, epochs **703–1063** | **In progress.** Scope redefined 2026-12-03. |
 | **v4** | not created | **The Votor era (epoch 1064+):** a separate pipeline that collects live data at regular intervals and re-runs the analysis each time. Moves toward composite scoring, then a predictive model. | Trillium (1064+, including the `votor_*` fields), Solana RPC, Stakewiz, possibly more | Planned. The prototype code in this folder is effectively its first draft (§6). |
 
 Branch mechanics:
 - v3 is an **orphan branch**: no shared history or code with v1/v2. It reuses v2's *structure* (cached stages, a checks stage, a config module, tests).
 - The repo is `github.com/zaif-c/solana-validator-analytics`. `../v2/` is a separate clone on `v2`, and this folder is a clone on `v3`.
-- **Main:** eventually the newest version becomes `main`, with older versions kept on their own branches. That needs a force-push of `main`; v1 is preserved on the `v1` branch, but confirm before doing it. Open question: v3 or v4 as `main`? (§12)
+- **Main:** since 2026-12-03 `main` points to the latest v3 commit (#35), with older versions on their own branches. The old `main` (v1's initial upload, `ce6fb45`) is preserved in `v1`. Keep them in step: after pushing `v3`, also run `git push origin v3:main`. Whether v4 later takes over `main` is open (§12).
 
 ---
 
@@ -314,7 +314,7 @@ Moved to [`docs/decisions.md`](docs/decisions.md) (numbering unchanged; "#29" et
 ## 11. Not done yet
 
 - **Deliverable 1 (descriptive history): done** (#34). Closed with the chart fixes, the repo restructure (#33) and the defaults in #34.
-- **Commits:** local only, on `v3`. Nothing is pushed, so the v1/v2 README links to the `v3` branch return 404.
+- **Pushed (2026-12-03):** `v3` and `main` (same commit) on GitHub; v1/v2 READMEs updated to say v3 is current and on `main`.
 - **Deliverable 2: relay tiers.** Not started. Starts from §12 questions 1–2 and the report's §7 (score the low tail and consistency, not averages; independence is the strongest case for going beyond stake).
 - **Location glitch, to settle before tiers:** in 913–916 and 1018, about 18 validators (7.6% of stake) flip from TeraSwitch (20326) to Limestone Networks (46475) and their country/metro jumps (e.g. Netherlands → Dallas), then flip back. Left as reported in deliverable 1 (#34). Tiers score each node's independence from its group labels, so this matters there. One option: treat a label change that reverts within a few epochs as a lookup glitch and carry the previous label, with a `_source` column like the vote metrics.
 
@@ -326,7 +326,7 @@ Moved to [`docs/decisions.md`](docs/decisions.md) (numbering unchanged; "#29" et
 2. **Eligibility:** the minimum number of epochs N a node needs in 703–1063 to be scored. *(The window was decided 2026-12-03: 703–1063 for all of v3.)* Background: Exact first epochs: credits/voted slots 654, timeliness via credits 703 (TVC), Stakewiz 813, xShin/slot duration 904, vote latency 951. Share of 1063's validators already present: 55% at 700, 66% at 775, 89% at 904, 92% at 951. The alternative of separate windows (history from 552, tiers from 703) was considered and rejected in favor of one consistent window.
 3. ~~Where Trillium's geolocation comes from~~ **Answered:** ip-api Geo-IP lookups of the TPU IP seen in the epoch (Trillium appendix); `provider` is Trillium's one canonical label per ASN. Refresh cadence still unknown.
 4. **Exact first epoch per field.** Bisected (see the data reference); in 703–1063 every v3 field is present in every epoch (`checks/type_drift.csv`).
-5. Which branch becomes `main`: v3 or v4?
+5. ~~Which branch becomes `main`~~ **v3 for now (#35).** Whether v4 replaces it later is open.
 6. Where to keep the raw data (local only, a bucket, or a release file) and whether to publish the trimmed parquet.
 7. Is Stakewiz attribution needed beyond a credit line? Its API doesn't state terms.
 8. **Problem epochs:** decided (#29). Still open, and the user's call (it would be a message on their behalf): whether to report the errors (869, 949, 950–962, 987, 1010, the location flips) to Trillium so they restate them.
@@ -341,5 +341,5 @@ Moved to [`docs/decisions.md`](docs/decisions.md) (numbering unchanged; "#29" et
 - **Install:** `pip install -r requirements.lock` (pinned) or `requirements.txt` (unpinned).
 - **Run and test:** `python -m src.fetch` once (network, ~7 minutes), then `python -m src.pipeline` (offline; stages re-run on their own when inputs or code change), then `pytest`. The prototype runs as `python -m prototype.pipeline`.
 - **Shared files:** both tools work on the same files on disk. Claude Code sees Cursor's edits when it next reads a file. This file and `docs/` are the shared record, so update them when decisions change.
-- **Git:** commit from either tool, but only from this `v3/` folder. `../v2/` is a separate clone on `v2`.
+- **Git:** commit from either tool, but only from this `v3/` folder. `../v2/` is a separate clone on `v2`. To publish: `git push origin v3`, then `git push origin v3:main` so `main` stays on the latest v3 commit.
 - **Memory:** Claude Code also keeps project memory (scope, decisions) outside the repo. The repo docs are authoritative.
