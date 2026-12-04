@@ -148,7 +148,8 @@ def manifest_path() -> Path:
 
 
 def processed_dir() -> Path:
-    return data_dir() / "processed" / "v3"
+    """Generated tables (panel, checks, history tables). Gitignored; rebuilt by the pipeline."""
+    return data_dir() / "processed"
 
 
 def panel_path() -> Path:
@@ -165,3 +166,13 @@ def checks_dir() -> Path:
 
 def history_dir() -> Path:
     return processed_dir() / "history"
+
+
+def reports_dir() -> Path:
+    """Human-facing results: the written report and its figures. Tracked in git."""
+    return Path(os.environ.get("SVA_REPORTS_DIR", ROOT / "reports"))
+
+
+def figures_dir() -> Path:
+    """The history stage writes its figures here, next to the report that uses them."""
+    return reports_dir() / "figures"

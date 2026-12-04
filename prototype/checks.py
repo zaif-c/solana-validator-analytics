@@ -1,6 +1,6 @@
 """Data-quality report on the joined validator table. Read-only.
 
-    python -m src.prototype.checks [--refresh]
+    python -m prototype.checks [--refresh]
 """
 from __future__ import annotations
 
@@ -9,7 +9,7 @@ import json
 
 import pandas as pd
 
-from src.prototype import config
+from prototype import config
 
 
 def run_checks(df: pd.DataFrame) -> dict:

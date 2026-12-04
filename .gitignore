@@ -5,6 +5,7 @@ __pycache__/
 .DS_Store
 # Generated outputs (rebuild with `python -m src.pipeline`)
 data/processed/
+prototype/data/processed/
 # Raw Trillium history (~400 MB gzipped): kept out of git; the manifest in data/manifest/ pins the version
 data/raw/
 *.part

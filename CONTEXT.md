@@ -7,7 +7,9 @@ Full working notes for the project: why v3 exists, what it covers, what has been
 | File | What it covers |
 |---|---|
 | `README.md` | Public-facing summary of the branch: scope, status, how to run, credits |
-| `CONTEXT.md` (this file) | Everything: history, scope, decisions, plans, open questions |
+| `CONTEXT.md` (this file) | Everything: history, scope, plans, open questions (decisions are in `docs/decisions.md`) |
+| `reports/v3-descriptive-history.md` | The descriptive-history report, with its figures in `reports/figures/` |
+| `docs/decisions.md` | The decision log: every decision with alternatives and reasons, numbered (#1–#34) |
 | `docs/good-relay-definition.md` | The agreed definition of a good relay, its dimensions, eligibility, the proposed percentile scoring and its nuances, stake as the baseline, limits |
 | `docs/trillium-data-reference.md` | Trillium API facts, field meanings, which epochs carry which fields, known corrections, the Votor boundary, license and attribution |
 | `docs/panel-dictionary.md` | Every column of the analysis table: source field, derivation, units, null meaning, flags; the checks outputs |
@@ -144,10 +146,10 @@ Full text: `docs/good-relay-definition.md`.
 python -m src.fetch      network → data/raw/trillium/{epoch_data,validator_rewards}/<e>.json.gz (gitignored)
                          + data/manifest/trillium.json (tracked: ETag, Last-Modified, SHA-256, rows per file)
 python -m src.pipeline   offline; each stage re-runs when its inputs or code changed:
-   panel   → data/processed/v3/panel.parquet, epochs.parquet, checks/{cleaning_ledger,value_map,node_links,field_types}.csv
-   checks  → data/processed/v3/checks/{epoch_checks,epoch_flags,coverage,type_drift}.csv, checks.json
-   history → data/processed/v3/history/{figures/*.png, tables/*.csv, summary.json, index.md}
-pytest                   24 tests (12 v3 on synthetic Trillium files reproducing the data traps, 12 prototype)
+   panel   → data/processed/panel.parquet, epochs.parquet, checks/{cleaning_ledger,value_map,node_links,field_types}.csv
+   checks  → data/processed/checks/{epoch_checks,epoch_flags,coverage,type_drift}.csv, checks.json
+   history → reports/figures/*.png (used by the report) + data/processed/history/{tables/*.csv, summary.json, index.md}
+pytest                   27 tests (15 v3 on synthetic Trillium files reproducing the data traps, 12 prototype)
 ```
 
 | File | Role |
@@ -163,22 +165,22 @@ pytest                   24 tests (12 v3 on synthetic Trillium files reproducing
 
 **First full run (2026-12-03):** 722 files, 0 failures, all checksums verified; 3.08 GB raw, 373 MB gzipped; 6.6 minutes to download. Panel: 346,285 rows, 332,150 in the population, 1,997 nodes in the population. The pipeline runs in under a minute.
 
-### The prototype (moved to `src/prototype/`, decision #25)
+### The prototype (in `prototype/`, decisions #25, #33)
 
-The prototype was **built on a misreading of "static"**. It analyzes one current-state snapshot of epoch 1103 from Solana RPC and Stakewiz. That is Votor-era data, so it is **not v3's data**. It's kept for reference and as a first draft of v4's live collector (`snapshot.py`, `build.py`). It runs as `python -m src.prototype.pipeline` and writes to `data/processed/prototype/`.
+The prototype was **built on a misreading of "static"**. It analyzes one current-state snapshot of epoch 1103 from Solana RPC and Stakewiz. That is Votor-era data, so it is **not v3's data**. It's kept for reference and as a first draft of v4's live collector (`snapshot.py`, `build.py`). Everything it needs is in `prototype/`: code, tests, its snapshot (`prototype/data/snapshots/`, tracked) and its outputs (`prototype/data/processed/`, gitignored). It runs as `python -m prototype.pipeline`.
 
 ```
-python -m src.prototype.snapshot   network → data/snapshots/epoch_<E>_<UTC>/ (gzipped raw RPC + Stakewiz JSON, manifest with SHA-256)
-python -m src.prototype.pipeline   offline, cached stages: build → checks → analysis → report
+python -m prototype.snapshot   network → prototype/data/snapshots/epoch_<E>_<UTC>/ (gzipped raw RPC + Stakewiz JSON, manifest with SHA-256)
+python -m prototype.pipeline   offline, cached stages: build → checks → analysis → report
 ```
 
 | File | Role |
 |---|---|
-| `src/prototype/config.py` | Paths and settings for the snapshot analysis |
-| `src/prototype/snapshot.py` | Pulls `getEpochInfo`, `getVoteAccounts`, `getClusterNodes`, `getBlockProduction` and Stakewiz `/validators`, with checksums |
-| `src/prototype/build.py` | Joins the sources by vote pubkey and node identity |
-| `src/prototype/checks.py`, `analysis.py`, `report.py`, `pipeline.py` | Checks, stake/concentration/reliability/archetype analysis, figures, runner |
-| `tests/prototype/` | Synthetic 60-validator snapshot run end to end |
+| `prototype/config.py` | Paths and settings for the snapshot analysis |
+| `prototype/snapshot.py` | Pulls `getEpochInfo`, `getVoteAccounts`, `getClusterNodes`, `getBlockProduction` and Stakewiz `/validators`, with checksums |
+| `prototype/build.py` | Joins the sources by vote pubkey and node identity |
+| `prototype/checks.py`, `analysis.py`, `report.py`, `pipeline.py` | Checks, stake/concentration/reliability/archetype analysis, figures, runner |
+| `prototype/tests/` | Synthetic 60-validator snapshot run end to end |
 
 ### Prototype findings (epoch 1103, 673 staked vote accounts, 424.5M SOL)
 
@@ -253,7 +255,7 @@ report    → written report (later; the user deferred it on 2026-12-03)
 
 ### Descriptive history: what goes to the supervisor first
 
-Built (`src/history.py`): 15 figures and 12 tables answering the questions below. The supervisor meeting moved to 2026-12-04.
+**Deliverable 1 is complete (2026-12-03, decision #34):** [`reports/v3-descriptive-history.md`](reports/v3-descriptive-history.md), with 15 figures written by `src/history.py` into `reports/figures/` and 12 tables in `data/processed/history/tables/`. The supervisor meeting is on 2026-12-04; feedback from it may reopen parts.
 
 Questions, each shown both stake-weighted and equal-weighted where it applies:
 1. **The validator set:** how many validators per epoch, entries and exits, how long they stayed, and the survivors at 1063. Within the window the set shrinks from 1,337 (703) to 658 (1063). Most of that is a steady decline over 775–900 (Apr–Dec 2025, −443). The largest single-epoch drop in the window is 707 (−71). The sharper 2024 exits (552–575) fall before the window.
@@ -289,47 +291,7 @@ Every figure carries the footer "Data: Trillium (trillium.so)".
 
 ## 9. Decision log
 
-Dates are when the decision was made or last changed. Superseded decisions are kept, marked.
-
-| # | Date | Decision | Alternative(s) | Tradeoff / reason |
-|---|---|---|---|---|
-| 1 | 2026-12-02 | v3 is an orphan branch in its own clone folder (`../v3`) | Branch off v2; git worktree | Clean history with no BigQuery code. Cost: no shared history, and two clones of one remote. |
-| 2 | 2026-12-03 | **v3 = frozen history before Votor (Trillium 552–1063); v4 = Votor era + live scraper** | One pipeline covering both eras | The eras have different metrics (TowerBFT vs Votor fields) and shouldn't be mixed. Splitting also fixes the comparability problems (#3–4 in the 2026-12-03 discussion). Window narrowed to 703–1063 by #21. |
-| 3 | 2026-12-03 | Exclude epoch 1064 from v3 | Include its first 5,000 TowerBFT slots | Too small and mixed to be worth handling. Epoch 1064 is v4's first epoch. |
-| 4 | 2026-12-03 | Trillium as the main v3 source | validators.app (token), Dune/Allium (paid), archive RPC (paid, heavy) | Free and per-epoch, with about 280 fields including location, client and skip rate. Cost: dependence on one third party that restates history, and some fields' sources are undocumented. |
-| 5 | 2026-12-03 | Freeze raw responses plus a manifest with ETag/Last-Modified; raw data outside git; trimmed parquet for analysis | Commit raw data; re-pull on every run | Reproducible and pinned to an upstream version, without filling git with about 5 GB. Cost: raw data isn't in the repo, so it must be fetched or shared separately. |
-| 6 | 2026-12-03 | Internal consistency checks only, no external cross-check | Archive-RPC cross-check | Days of work and paid infrastructure for little gain in a descriptive study. Upstream errors that are internally consistent won't be caught; this is stated as a limit. |
-| 7 | 2026-12-03 | The node (identity) is the unit; the vote account links history | Vote account as the unit (prototype) | A relay is a node. Vote accounts are steadier over time, so they serve as the link. Supersedes the prototype's vote-account rows. |
-| 8 | 2026-12-03 | Agreed definition of a good relay: availability, timeliness, consistency, independence; capacity is a stated gap | Ad hoc metric lists; one "relay score" | Ties each metric to something a relay actually does, and makes gaps explicit. |
-| 9 | 2026-12-03 | **Tiers** for v3; composite scores, then a predictive model, later | Composite now; model now | Tiers are transparent and need no arbitrary weights. A model needs a target we trust. |
-| 10 | 2026-12-03 | **Proposed:** per-dimension percentiles within each epoch → tiers, with absolute floors | Z-scores; absolute thresholds; clustering | Makes eras comparable and resists outliers. Risks are ties at the ceiling and hidden magnitude, mitigated as described in the definition doc. *Under discussion.* |
-| 11 | 2026-12-03 | Stake is the **baseline**, not a ranking input. Report how the tiers relate to stake. | Remove stake entirely; use stake as a feature | Shows what a ranking adds beyond stake-weighted sampling. Supersedes the 2026-12-03 note to "remove stake from clustering features". |
-| 12 | 2026-12-03 | Descriptive history comes first, for the supervisor meeting (planned for 2026-12-03, moved to 2026-12-04) | Tiers first | Lower risk; doesn't depend on the scoring decision. |
-| 13 | 2026-12-02 | Stake thresholds 20% / 33.3% / 40% | A single 33% Nakamoto coefficient | Matches Alpenglow's fault model (20% Byzantine; 20% + 20% crash) and classic BFT |
-| 14 | 2026-12-02 | Stake with an unknown group counts as "unassigned" and never toward a group's threshold | Treat "(missing)" as its own group | Conservative: unknowns can't make concentration look worse |
-| 15 | 2026-12-02 | ASN + city as a stand-in for "data center" | Reverse DNS / clustering IP ranges | Cheap. Can't tell apart two facilities of one provider in a city. Trillium's "datacenter" is the AS name. |
-| 16 | 2026-12-02 | Client family groups forks with their parent codebase | Raw builds only | Matches shared-bug risk. Frankendancer (Agave runtime, Firedancer networking) needs care: for relaying, networking matters. |
-| 17 | 2026-12-02 | Equal- and stake-weighted results side by side | One weighting only | The gap between them is itself a finding |
-| 18 | 2026-12-02 | Stage caching with a cascading `--refresh` | Recompute everything on every run | Fast iteration. Risk of stale outputs if you forget to refresh. |
-| 19 | 2026-12-02 | Generated outputs gitignored | Commit reports and figures | No stale generated files in git. Share reports by publishing them. |
-| 20 | 2026-12-02 | Tests run on synthetic data with no network | Tests against real data | Fast and stable. Don't catch API format changes; the checks stage covers those. |
-| 21 | 2026-12-03 | **All of v3 uses one window, epochs 703–1063, with one fixed feature set** | (a) 552–1063 for the history and 703–1063 for tiers; (b) a later start (813, 904, 951) to get more features | Consistent, simple to explain, and every feature means the same thing throughout. Cost: drops 552–702, including the sharp 2024 exits, and drops features that start later. Gain: 361 epochs (~23 months) of comparable data. |
-| 22 | 2026-12-03 | Feature set: participation, pooled skip rate, presence, credits per voted slot, vote-credit efficiency, consistency (derived), independence (location/network/client stake shares); stake as baseline | Add vote latency / xShin / slot duration / Stakewiz (all start after 703) | The later features are redundant with credits per voted slot, undocumented or broken, or not about relaying (§5) |
-| 23 | 2026-12-03 | Flag problem epochs during cleaning; every output reports which flagged epochs it used | Silently drop or fix | Known: 951 (`voted_slots` undercount), 1000 (`sw_vote_success` broken). Within-epoch percentiles cancel shifts that hit everyone equally, but absolute values from flagged epochs aren't used. |
-| 24 | 2026-12-03 | **Population: validators with leader slots in the epoch** (Trillium's own validator count) for every v3 output. Other rows (no leader slots, zero stake) are counted in a side table and otherwise set aside. A validator that drops below the cutoff in some epochs is reported as "listed but below the cutoff", not as an exit. | Mixed populations per output; all staked rows | One population throughout, like one window and one feature set. Leader slots and Rotor relay picks are both stake-proportional, so a validator too small for a leader slot would almost never be a relay. The excluded rows hold ≤0.025% of stake and include the null-identity rows at 1000 and most rows with missing vote data. Skip rate needs leader slots anyway. Cost: borderline validators move in and out of the population. |
-| 25 | 2026-12-03 | Move the prototype to `src/prototype/` for reference; it may move to v4 later | Leave it in `src/`; remove it from v3 | Avoids module-name clashes with the v3 stages and keeps the code runnable. |
-| 26 | 2026-12-03 | **One client-family column**, mapped from the client *name* (Trillium reuses codes). Frankendancer goes in the Firedancer family. Clients whose lineage can't be confirmed are labeled "unverified"; unknown codes "unknown". | Two columns (runtime family and networking family) | Keep it simple. Split further only if the data later shows overlapping families failing together or another family-related insight. Frankendancer: built by the Firedancer team, commonly counted as Firedancer in client-diversity figures, and its networking (the relay-relevant part) is Firedancer's. |
-| 27 | 2026-12-03 | Validation thresholds (they raise flags or stop the build; they never change the data): (a) flag an epoch when >1% of stake is missing a metric; (b) stop the build when >0.5% of stake runs a client name not in the family map, until it's added; (c) flag a linked node history with >5 keys (identities + vote accounts); (d) flag an epoch whose metric median moves >5× its usual neighbor-to-neighbor change, or whose validator count changes >10% in one epoch | Other cutoffs; no automatic flags | (a) catches epoch 900 (5.5%) but not routine ~0.01% gaps. (b) keeps new clients from silently dropping out of family charts. (c) samples peak at 4 keys, so more suggests a linking bug. (d) catches events like 951. (d) gets tuned once the full series is seen. |
-| 28 | 2026-12-03 | **Interim:** one row flag, `flag_voted_slots_bad`, covers every `voted_slots` problem and removes participation and credits per voted slot for that row; efficiency (credits only) is kept. Whole epochs are left out of a metric's absolute series when the problem is network-wide. | Separate flags per symptom (first version) | The first version excluded efficiency for overcounts that don't affect credits, and missed epoch 950 (voted slots 0) and 869 (undercount), which showed fake participation collapses. **Retired by #29.** |
-| 29 | 2026-12-03 | **Problem-epoch handling (agreed parts).** Each affected metric gets one analysis-ready column for every row: equal to Trillium's value where it's accurate, corrected where a correction is supported, null where dropped, with the raw value kept beside it and a column saying which applied. Downstream work reads only the analysis-ready column. Corrections: 869 and 949 voted slots rescaled by the epoch's uniform factor. Kept as-is: 1024–1037 overcount (≤0.12%, treated as at the ceiling, no longer excluded); credits per voted slot up to 16.01 (ceiling rounding, e.g. 840); the 6 count-mismatch epochs (population is leader-slot based). Dropped for participation and credits per voted slot: 950, 951–962, 889 and 987. Preprocessing checks that credit and slot counts are whole numbers. | Exclude whole epochs (interim #28); overwrite raw values | One column for analysis avoids raw-then-fallback logic everywhere. Raw stays for audit. Naming and credit field settled in #31. 987 keeps efficiency (on `epoch_credits`). |
-| 30 | 2026-12-03 | Jito StakeNet ValidatorHistory (on-chain, last 512 epochs of per-validator epoch credits, stake, version, client) **noted for later**, not used now | Use it now as an independent credits check | User: "we wont do that rn, but keep note of that for later." It is the natural arbiter for the credit-field divergence from epoch 963 (§7). |
-| 31 | 2026-12-03 | **Vote-credit efficiency uses `epoch_credits`** (on-chain TVC-weighted credits) ÷ 6,912,000. Credits per voted slot stays on Trillium's `vote_credits ÷ voted_slots`. Analysis-ready columns named `<metric>`, `<metric>_raw`, `<metric>_source`. | `vote_credits` for efficiency; "estimated" column names | Trillium's appendix defines `epoch_credits` as the on-chain value (user: "leaning towards using epoch credits if thats the on-chain calculation"). It's present when the vote fields are missing (877–987), so no fill-in is needed and 987 keeps efficiency. Mixing it with `voted_slots` breaks the 16-credit ceiling from 963, so the timeliness ratio stays within one source. |
-| 32 | 2026-12-03 | `Harmonic_Major` → Firedancer family; Firedancer-lineage versions include calendar-style majors (26.x) | Keep "unverified"; treat every major ≥ 1 as Agave | Trillium's appendix: code 9 was `Harmonic_Major` until 1026 and `Harmonic_Firedancer` from 1027 (code 11 likewise `FD_Harmonic` → `Harmonic_Frankendancer`). Firedancer, FireBAM and Harmonic_Firedancer report 26.8–26.10 versions. Version/family mismatch falls to 1.25% of rows (1.2% of stake), mostly Jito_Labs reporting 0.503.x in 703–796 and Frankendancer reporting 2.x before 868. |
-| S1 | 2026-12-02 | ~~v3 = static analysis of one current snapshot (RPC + Stakewiz)~~ | — | **Superseded by #2.** It was a misreading of "static". The code is kept as a v4 prototype. |
-| S2 | 2026-12-02 | ~~One row per vote account~~ | — | **Superseded by #7** |
-| S3 | 2026-12-02 | ~~`rel_credits` computed but excluded~~ | — | Still true for the prototype. In v3 (pre-Votor) credits are valid: use credits per voted slot for timeliness. |
-| S4 | 2026-12-02 | ~~Archetype clustering on percentile-ranked features~~ | — | Kept in the prototype. Not the main method in v3 (tiers are, #9). |
-| S5 | 2026-12-02 | ~~Snapshot committed to git (~630 KB)~~ | — | Fine for the prototype. v3's history is too big for git (#5). |
+Moved to [`docs/decisions.md`](docs/decisions.md) (numbering unchanged; "#29" etc. refer to it).
 
 ---
 
@@ -351,10 +313,10 @@ Dates are when the decision was made or last changed. Superseded decisions are k
 
 ## 11. Not done yet
 
-- **Commits:** the first local commit (`f3495b9`, docs and prototype) exists. The pipeline code, tests and manifest since then are **not committed**. Nothing is pushed, so the v1/v2 README links to the `v3` branch return 404.
-- **The written report** for the descriptive history (the user deferred it on 2026-12-03). The history stage writes figures, tables, `summary.json` and an index only.
-- **Tiers** (after reviewing the distributions).
-- The history figures were generated before the last layout fix; the next pipeline run regenerates them.
+- **Deliverable 1 (descriptive history): done** (#34). Closed with the chart fixes, the repo restructure (#33) and the defaults in #34.
+- **Commits:** local only, on `v3`. Nothing is pushed, so the v1/v2 README links to the `v3` branch return 404.
+- **Deliverable 2: relay tiers.** Not started. Starts from §12 questions 1–2 and the report's §7 (score the low tail and consistency, not averages; independence is the strongest case for going beyond stake).
+- **Location glitch, to settle before tiers:** in 913–916 and 1018, about 18 validators (7.6% of stake) flip from TeraSwitch (20326) to Limestone Networks (46475) and their country/metro jumps (e.g. Netherlands → Dallas), then flip back. Left as reported in deliverable 1 (#34). Tiers score each node's independence from its group labels, so this matters there. One option: treat a label change that reverts within a few epochs as a lookup glitch and carry the previous label, with a `_source` column like the vote metrics.
 
 ---
 
@@ -367,7 +329,8 @@ Dates are when the decision was made or last changed. Superseded decisions are k
 5. Which branch becomes `main`: v3 or v4?
 6. Where to keep the raw data (local only, a bucket, or a release file) and whether to publish the trimmed parquet.
 7. Is Stakewiz attribution needed beyond a credit line? Its API doesn't state terms.
-8. **Problem epochs:** mostly decided (#29). Still open: whether to report the errors to Trillium so they restate them.
+8. **Problem epochs:** decided (#29). Still open, and the user's call (it would be a message on their behalf): whether to report the errors (869, 949, 950–962, 987, 1010, the location flips) to Trillium so they restate them.
+10. **Location glitch** (913–916, 1018): correct it or keep it as reported. Needed before tiers (§11).
 9. ~~Which credit field efficiency uses~~ **Settled (#31):** `epoch_credits`.
 
 ---
@@ -376,7 +339,7 @@ Dates are when the decision was made or last changed. Superseded decisions are k
 
 - **Environment:** `.venv` is Python 3.12. Run `source .venv/bin/activate`, or point Cursor's interpreter at `.venv/bin/python`.
 - **Install:** `pip install -r requirements.lock` (pinned) or `requirements.txt` (unpinned).
-- **Run and test:** `python -m src.fetch` once (network, ~7 minutes), then `python -m src.pipeline` (offline; stages re-run on their own when inputs or code change), then `pytest`. The prototype runs as `python -m src.prototype.pipeline`.
+- **Run and test:** `python -m src.fetch` once (network, ~7 minutes), then `python -m src.pipeline` (offline; stages re-run on their own when inputs or code change), then `pytest`. The prototype runs as `python -m prototype.pipeline`.
 - **Shared files:** both tools work on the same files on disk. Claude Code sees Cursor's edits when it next reads a file. This file and `docs/` are the shared record, so update them when decisions change.
 - **Git:** commit from either tool, but only from this `v3/` folder. `../v2/` is a separate clone on `v2`.
 - **Memory:** Claude Code also keeps project memory (scope, decisions) outside the repo. The repo docs are authoritative.

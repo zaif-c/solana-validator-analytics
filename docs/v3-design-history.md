@@ -162,7 +162,7 @@ The user also asked to "lock in our understanding before making any changes" and
   - rows outside Trillium's own validator count.
 - **Decisions that followed:**
   - #24: population = validators with leader slots.
-  - #25: prototype moved to `src/prototype/`.
+  - #25: prototype moved to `src/prototype/` (later to `prototype/`, #33).
   - #26: one client-family column. The user said: "Keep it simple for now… If we later see overlapping families failing together… we can further distinguish."
   - #27: four validation thresholds that flag or stop but never change data.
 - **The user asked for a local commit before building**, with raw data gitignored (`f3495b9`).

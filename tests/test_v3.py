@@ -82,6 +82,12 @@ def write_raw(e: int, rows: list[dict], epoch_data: dict | None = None) -> None:
             fh.write(json.dumps(body).encode())
 
 
+@pytest.fixture(autouse=True)
+def isolated_reports(tmp_path, monkeypatch):
+    """No test may write figures into the real reports/ folder."""
+    monkeypatch.setenv("SVA_REPORTS_DIR", str(tmp_path / "reports"))
+
+
 @pytest.fixture()
 def built(tmp_path, monkeypatch):
     monkeypatch.setenv("SVA_DATA_DIR", str(tmp_path))
@@ -238,7 +244,7 @@ def test_checks_and_history_run(built):
     assert all(e in s["flagged_epochs"]["missing_participation"] for e in EPOCHS)   # VX holds > 1% of stake
     h = history.run()
     assert h["validator_set"]["first"] > 0
-    assert len(list((tmp / "processed" / "v3" / "history" / "figures").glob("*.png"))) >= 10
+    assert len(list((tmp / "reports" / "figures").glob("*.png"))) >= 10
 
 
 def test_unmapped_client_stops_build(tmp_path, monkeypatch):

@@ -9,6 +9,20 @@
 > | **`v3`** (this branch) | A frozen history of validator behavior **before Votor** (epochs 703–1063), analyzed as the pool of candidate Rotor relays. **In progress.** |
 > | `v4` (planned) | The **Votor era** (epoch 1064 onward): a pipeline that collects live data at regular intervals and re-runs the analysis each time. |
 
+## Where things are
+
+| If you want… | Look in |
+|---|---|
+| **The results** | [`reports/v3-descriptive-history.md`](reports/v3-descriptive-history.md), with its charts in [`reports/figures/`](reports/figures/) |
+| What a column, metric or data field means | [`docs/`](docs/): [`panel-dictionary.md`](docs/panel-dictionary.md) (every column), [`trillium-data-reference.md`](docs/trillium-data-reference.md) (the source data), [`good-relay-definition.md`](docs/good-relay-definition.md) (what a good relay is) |
+| Why something was done a certain way | [`docs/decisions.md`](docs/decisions.md) (numbered decisions, cited as "#29" etc.) and [`docs/v3-design-history.md`](docs/v3-design-history.md) |
+| Status, plans and open questions | [`CONTEXT.md`](CONTEXT.md) |
+| The code | [`src/`](src/): one module per pipeline stage, run in order: `fetch` → `panel` → `checks` → `history` (`pipeline` runs them; `config` holds every setting) |
+| The tests | [`tests/`](tests/) |
+| The data | `data/raw/` (download, not in git), [`data/manifest/`](data/manifest/) (pins the exact data version), `data/processed/` (generated tables, not in git) |
+| The tables behind each chart | `data/processed/history/tables/` (after running the pipeline) |
+| The earlier snapshot prototype | [`prototype/`](prototype/): self-contained, not part of v3's analysis |
+
 ## What v3 is
 
 v3 studies Solana validators as the pool that Alpenglow's **Rotor** will draw block-propagation relays from. Rotor picks relays with probability proportional to stake, so **a group's share of stake is its expected share of relay picks**. Stake concentrated in one country, network, provider or client is therefore shared failure risk.
@@ -33,16 +47,18 @@ v3 uses a **frozen history** from Trillium's public API: one row per validator p
 |---|---|
 | Scope, a good-relay definition, data-source review | Done; see the docs below |
 | Download of Trillium history, epochs 703–1063 | **Done**: 722 files, checksums verified, version pinned in `data/manifest/trillium.json` |
-| Analysis table, checks with problem-epoch flags, descriptive-history figures and tables | **Built** and run once on the full data |
-| Handling of the problem epochs the checks found | Built (#29, #31): analysis-ready columns; efficiency on on-chain `epoch_credits` |
-| Written report, relay tiers | Not started |
-| Prototype in `src/prototype/` | Analyzes **one current-state snapshot (epoch 1103) from Solana RPC and Stakewiz**: Votor-era data, so **not v3's dataset**. Kept for reference and as a first draft of v4's collector. |
+| Pipeline: analysis table, checks, problem-epoch handling, history figures and tables | **Built**, tested, run on the full data |
+| **Deliverable 1: descriptive history** | **Done**: [`reports/v3-descriptive-history.md`](reports/v3-descriptive-history.md) |
+| Deliverable 2: relay tiers | Not started |
+| Prototype in `prototype/` | Analyzes **one current-state snapshot (epoch 1103) from Solana RPC and Stakewiz**: Votor-era data, so **not v3's dataset**. Kept for reference and as a first draft of v4's collector. |
 
 ## Documentation
 
 | File | Contents |
 |---|---|
-| [`CONTEXT.md`](CONTEXT.md) | Full working context: version history, v3/v4 scope, the planned pipeline, decision log with tradeoffs, open questions |
+| [`reports/v3-descriptive-history.md`](reports/v3-descriptive-history.md) | **The descriptive history report** (findings and all 15 charts, epochs 703–1063) |
+| [`CONTEXT.md`](CONTEXT.md) | Full working context: version history, v3/v4 scope, the pipeline, status, open questions |
+| [`docs/decisions.md`](docs/decisions.md) | The decision log: every decision with alternatives and tradeoffs |
 | [`docs/good-relay-definition.md`](docs/good-relay-definition.md) | What a good relay is, how each dimension is measured from pre-Votor data, eligibility, the proposed percentile → tier scoring, stake as the baseline, limits |
 | [`docs/trillium-data-reference.md`](docs/trillium-data-reference.md) | Trillium API facts, field meanings, which epochs carry which fields, known corrections, the Votor boundary, license |
 | [`docs/panel-dictionary.md`](docs/panel-dictionary.md) | Every column of the analysis table: source, derivation, units, what null means, flags |
@@ -85,6 +101,6 @@ python -m src.pipeline --refresh checks     # force a stage and everything after
 pytest                                      # tests on synthetic data, no network
 ```
 
-Outputs go to `data/processed/v3/` (gitignored): `panel.parquet`, `checks/`, and `history/` (figures, tables, `summary.json`).
+Figures go to `reports/figures/` (tracked, used by the report). Tables go to `data/processed/` (gitignored): `panel.parquet`, `checks/`, and `history/` (tables, `summary.json`).
 
-The prototype still runs as `python -m src.prototype.pipeline` (outputs in `data/processed/prototype/`).
+The prototype runs as `python -m prototype.pipeline` (everything under `prototype/`).

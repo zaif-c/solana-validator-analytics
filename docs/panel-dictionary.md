@@ -1,6 +1,6 @@
 # Panel dictionary
 
-Column definitions for the v3 analysis tables written by `python -m src.panel` under `data/processed/v3/`. Source fields are Trillium's (`/validator_rewards/<epoch>` unless noted).
+Column definitions for the v3 analysis tables written by `python -m src.panel` under `data/processed/`. Source fields are Trillium's (`/validator_rewards/<epoch>` unless noted).
 
 **Data: [Trillium](https://trillium.so), licensed CC BY 4.0.** The parquet metadata carries Trillium's attribution, license and license URL, the epoch range, and the SHA-256 of the manifest the panel was built from.
 

@@ -2,14 +2,15 @@
 
 The prototype analyzes one frozen current-state snapshot (Votor era, epoch 1103), kept
 for reference and as a first draft of v4's collector. It analyzes one frozen snapshot of the staked Solana validator set. Every stage
-reads files on disk; only `src.prototype.snapshot` touches the network.
+reads files on disk; only `prototype.snapshot` touches the network. Everything it reads
+and writes lives under prototype/data/ (snapshots tracked, processed/ gitignored).
 """
 from __future__ import annotations
 
 import os
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parent   # the prototype/ folder
 
 # --- Data sources ----------------------------------------------------------
 RPC_URL = os.environ.get("SVA_RPC_URL", "https://api.mainnet-beta.solana.com")
@@ -25,7 +26,7 @@ LAMPORTS_PER_SOL = 1_000_000_000
 
 # --- Paths -------------------------------------------------------------------
 def data_dir() -> Path:
-    return Path(os.environ.get("SVA_DATA_DIR", ROOT / "data"))
+    return Path(os.environ.get("SVA_PROTOTYPE_DATA_DIR", ROOT / "data"))
 
 
 def snapshots_dir() -> Path:
@@ -33,7 +34,7 @@ def snapshots_dir() -> Path:
 
 
 def processed_dir() -> Path:
-    return data_dir() / "processed" / "prototype"
+    return data_dir() / "processed"
 
 
 def validators_path() -> Path:

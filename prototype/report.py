@@ -1,6 +1,6 @@
 """Figures and a Markdown summary from the analysis outputs.
 
-    python -m src.prototype.report
+    python -m prototype.report
 """
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ import numpy as np  # noqa: E402
 import pandas as pd  # noqa: E402
 
 from src import metrics
-from src.prototype import config  # noqa: E402
+from prototype import config  # noqa: E402
 
 TOP_N = 12
 

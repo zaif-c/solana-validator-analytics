@@ -1,7 +1,7 @@
 """Build the v3 analysis table from the frozen Trillium files.
 
 Reads data/raw/trillium/ (written by `src.fetch`) and writes, under
-data/processed/v3/:
+data/processed/:
 
     panel.parquet        one row per (epoch, node), every listed node, with
                          `in_population` marking the v3 population (decision #24:

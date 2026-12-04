@@ -1,6 +1,6 @@
 """Validate the panel and flag problem epochs. Read-only: it never changes the data.
 
-Writes under data/processed/v3/checks/:
+Writes under data/processed/checks/:
 
     epoch_checks.csv   one row per epoch: counts, reconciliation with /epoch_data,
                        range violations, missing-data stake shares, unknown-group

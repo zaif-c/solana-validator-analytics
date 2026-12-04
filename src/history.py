@@ -1,11 +1,12 @@
 """Descriptive history before Votor (epochs 703-1063): population-level numbers per epoch.
 
-Reads the panel and the checks, and writes under data/processed/v3/history/:
+Reads the panel and the checks, and writes:
 
-    tables/*.csv     every number behind every figure
-    figures/*.png    every figure carries "Data: Trillium (trillium.so)"
-    summary.json     headline numbers, and which flagged epochs each series used or skipped
-    index.md         list of figures and tables (the written report comes later)
+    reports/figures/*.png              every figure (each carries "Data: Trillium (trillium.so)"),
+                                       used directly by reports/v3-descriptive-history.md
+    data/processed/history/tables/     every number behind every figure
+    data/processed/history/summary.json  headline numbers, and which flagged epochs each series skipped
+    data/processed/history/index.md    list of figures and tables
 
 Population: validators with at least one leader slot in the epoch (decision #24).
 Each reliability series is shown equal-weighted and stake-weighted (decision #17).
@@ -24,6 +25,7 @@ How flagged data is handled (decisions #23, #29):
 from __future__ import annotations
 
 import json
+import os
 
 import matplotlib
 
@@ -116,6 +118,24 @@ def direct_label(ax, x, y, text, color=TEXT):
                     va="center", fontsize=8.5, color=color)
 
 
+def direct_labels(ax, x, items, min_gap: float = 0.06) -> None:
+    """Label several lines at their last point, nudging labels apart so they never overlap.
+    items: (y series, text, color). min_gap is a fraction of the y-axis range."""
+    lo, hi = ax.get_ylim()
+    gap = min_gap * (hi - lo)
+    pts = []
+    for y, text, color in items:
+        s = pd.Series(np.asarray(y, dtype=float), index=x).dropna()
+        if len(s):
+            pts.append([s.iloc[-1], s.iloc[-1], s.index[-1], text, color])
+    pts.sort(key=lambda p: p[0])
+    for i in range(1, len(pts)):
+        pts[i][1] = max(pts[i][1], pts[i - 1][1] + gap)
+    for y0, y, xe, text, color in pts:
+        ax.annotate(text, (xe, y), xytext=(6, 0), textcoords="offset points", va="center",
+                    fontsize=8.5, color=color, fontweight="bold", annotation_clip=False)
+
+
 # --- 1. the validator set ----------------------------------------------------------------------
 def validator_set(df: pd.DataFrame, ep: pd.DataFrame) -> tuple[pd.DataFrame, dict]:
     pop = df[df["in_population"]]
@@ -203,10 +223,10 @@ def plot_stake(t: pd.DataFrame, ep, fd) -> None:
     x = t["start_time"]
     for i, lab in enumerate(config.STAKE_THRESHOLDS):
         line(ax, x, t[f"nakamoto_{lab}"], SERIES[i], f"Validators needed for {lab} of stake")
-        direct_label(ax, x, t[f"nakamoto_{lab}"], f"{lab}: {int(t[f'nakamoto_{lab}'].iloc[-1])}")
-    ax.set_ylim(0, None)
-    style(ax, "validators")
-    ax.legend(frameon=False, fontsize=8.5, loc="upper left")
+    ax.set_ylim(0, t[[f"nakamoto_{lab}" for lab in config.STAKE_THRESHOLDS]].to_numpy().max() * 1.15)
+    style(ax, "validators needed")
+    direct_labels(ax, x, [(t[f"nakamoto_{lab}"], f"{lab} of stake: {int(t[f'nakamoto_{lab}'].iloc[-1])}", SERIES[i])
+                          for i, lab in enumerate(config.STAKE_THRESHOLDS)])
     finish(fig, ax, "How few validators hold 20%, 33.3% and 40% of stake",
            "Nakamoto coefficients per epoch. 20% = Alpenglow's Byzantine bound; 40% = 20% Byzantine + 20% crashed",
            fd / "04_nakamoto.png", ep)
@@ -278,19 +298,23 @@ def plot_groups(shares: pd.DataFrame, dim: str, ep, fd, idx: int) -> list[str]:
     return top
 
 
-def plot_group_nakamoto(gn: dict[str, pd.DataFrame], ep, fd, idx: int) -> None:
+def plot_effective_groups(gn: dict[str, pd.DataFrame], ep, fd, idx: int) -> None:
+    """Effective number of groups (1 / sum of squared shares of known stake): how many
+    equal-sized groups would give the same concentration. Lower = more concentrated."""
     fig, ax = new_fig()
+    items = []
     for i, dim in enumerate(config.GROUP_DIMENSIONS):
         t = gn[dim]
         x = ep.set_index("epoch").loc[t.index, "start_time"]
-        line(ax, x, t["groups_for_33.3%"], SERIES[i], DIM_TITLE[dim])
-        direct_label(ax, x, t["groups_for_33.3%"], f"{DIM_TITLE[dim]}: {t['groups_for_33.3%'].iloc[-1]:.0f}")
-    ax.set_ylim(0, None)
-    style(ax, "groups")
-    ax.legend(frameon=False, fontsize=8.5, loc="upper right")
-    finish(fig, ax, "How many groups hold a third of stake",
-           "Fewest countries / metros / networks / client families whose combined stake reaches 33.3% (unknown stake never counts)",
-           fd / f"{idx:02d}_groups_for_one_third.png", ep)
+        line(ax, x, t["effective_groups"], SERIES[i], DIM_TITLE[dim])
+        items.append((t["effective_groups"], f"{DIM_TITLE[dim]}: {t['effective_groups'].iloc[-1]:.1f}", SERIES[i]))
+    ax.set_ylim(0, max(t["effective_groups"].max() for t in gn.values()) * 1.1)
+    style(ax, "effective number of groups")
+    direct_labels(ax, x, items)
+    finish(fig, ax, "Effective number of countries, metros, networks and client families",
+           "How many equal-sized groups would give the same stake concentration (1 ÷ sum of squared shares; "
+           "unknown stake excluded). Lower = more exposed",
+           fd / f"{idx:02d}_effective_groups.png", ep)
 
 
 # --- 4. reliability --------------------------------------------------------------------------------
@@ -391,15 +415,20 @@ def plot_stake_vs_rel(t: pd.DataFrame, ep, fd, idx: int) -> None:
     fig, ax = new_fig()
     x = t["start_time"]
     bad = t["excluded_epoch"].to_numpy()
-    line(ax, x, 100 * np.where(bad, np.nan, t["share_nodes_bottom_decile"]), SERIES[0], "Share of validators")
-    line(ax, x, 100 * np.where(bad, np.nan, t["share_stake_bottom_decile"]), SERIES[1], "Share of stake")
+    y = pd.Series(100 * np.where(bad, np.nan, t["share_stake_bottom_decile"]), index=t.index)
+    smooth = y.rolling(15, center=True, min_periods=8).median()
+    ax.axhline(10, color=TEXT2, lw=1.2, ls="--")
+    ax.annotate("10% = the weakest decile's share of validators", (x.iloc[0], 10), xytext=(0, 5),
+                textcoords="offset points", fontsize=8, color=TEXT2)
+    line(ax, x, y, SERIES[1], "Each epoch", lw=1.0, alpha=0.3)
+    line(ax, x, smooth, SERIES[1], "15-epoch rolling median", lw=2.4)
     ax.set_ylim(0, None)
-    style(ax, "% in the weakest 10% (vote-credit efficiency)")
+    style(ax, "% of stake held by the weakest 10%")
     ax.legend(frameon=False, fontsize=8.5, loc="upper right")
     finish(fig, ax, "Does stake weighting avoid weak validators?",
-           "The weakest 10% of validators by vote-credit efficiency each epoch, and the share of stake they hold",
+           "Share of stake held by the weakest 10% of validators (by vote-credit efficiency) each epoch",
            fd / f"{idx:02d}_stake_vs_reliability.png", ep,
-           note="Below 10% of stake = stake-weighted sampling already favors stronger validators")
+           note="Below the dashed line = stake-weighted picking favors stronger validators; on it = no effect")
 
 
 # --- run --------------------------------------------------------------------------------------------
@@ -409,9 +438,11 @@ def run() -> dict:
     flags = pd.read_csv(config.checks_dir() / "epoch_flags.csv")
     pop = df[df["in_population"]].copy()
     hd = config.history_dir()
-    td, fd = hd / "tables", hd / "figures"
+    td, fd = hd / "tables", config.figures_dir()
     td.mkdir(parents=True, exist_ok=True)
     fd.mkdir(parents=True, exist_ok=True)
+    for old in fd.glob("*.png"):   # every figure is regenerated; drop renamed or removed ones
+        old.unlink()
     plt.rcParams.update({"font.family": "sans-serif", "font.size": 9})
 
     vs, tenure = validator_set(df, ep)
@@ -432,7 +463,7 @@ def run() -> dict:
         gn[dim].to_csv(td / f"group_concentration_{dim}.csv")
         tops[dim] = plot_groups(sh, dim, ep, fd, idx)
         idx += 1
-    plot_group_nakamoto(gn, ep, fd, idx)
+    plot_effective_groups(gn, ep, fd, idx)
     idx += 1
 
     excl = excluded_epochs(flags)
@@ -474,7 +505,7 @@ def run() -> dict:
     (hd / "index.md").write_text(
         f"# Descriptive history before Votor (epochs {first}–{last})\n\n{config.CREDIT_MD}\n\n"
         "Generated by `python -m src.history`. Numbers: `summary.json` and `tables/`.\n\n## Figures\n\n"
-        + "".join(f"- [{n}](figures/{n})\n" for n in figs) + "\n## Tables\n\n"
+        + "".join(f"- [{n}]({os.path.relpath(fd / n, hd)})\n" for n in figs) + "\n## Tables\n\n"
         + "".join(f"- [{n}](tables/{n})\n" for n in tabs))
     print(f"history: {len(figs)} figures, {len(tabs)} tables -> {hd}")
     return summary

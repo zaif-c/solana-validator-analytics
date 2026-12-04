@@ -1,11 +1,11 @@
 """Pull one snapshot of the validator set and freeze it to disk.
 
-A snapshot is a folder data/snapshots/epoch_<E>_<YYYYMMDDTHHMMZ>/ holding the raw
+A snapshot is a folder prototype/data/snapshots/epoch_<E>_<YYYYMMDDTHHMMZ>/ holding the raw
 responses (gzipped JSON) plus manifest.json. Later stages only read snapshots, so
 the analysis is reproducible from the frozen files.
 
-    python -m src.prototype.snapshot            # pull a new snapshot
-    python -m src.prototype.snapshot --list     # list frozen snapshots
+    python -m prototype.snapshot            # pull a new snapshot
+    python -m prototype.snapshot --list     # list frozen snapshots
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src.prototype import config
+from prototype import config
 
 
 def _post_rpc(session, method: str, params: list | None = None) -> dict:
@@ -101,7 +101,7 @@ def latest_snapshot() -> Path:
     snaps = list_snapshots()
     if not snaps:
         raise FileNotFoundError(
-            f"No snapshot in {config.snapshots_dir()}. Run `python -m src.prototype.snapshot` first."
+            f"No snapshot in {config.snapshots_dir()}. Run `python -m prototype.snapshot` first."
         )
     return snaps[-1]
 

@@ -8,18 +8,18 @@ everything after it):
     analysis  stake, concentration, reliability, archetypes -> results.json + tables/
     report    figures/ + report.md
 
-Pulling a new snapshot is a separate, explicit step: `python -m src.prototype.snapshot`.
+Pulling a new snapshot is a separate, explicit step: `python -m prototype.snapshot`.
 
-    python -m src.prototype.pipeline                         # latest frozen snapshot
-    python -m src.prototype.pipeline --snapshot data/snapshots/epoch_1103_...
-    python -m src.prototype.pipeline --refresh analysis
+    python -m prototype.pipeline                         # latest frozen snapshot
+    python -m prototype.pipeline --snapshot prototype/data/snapshots/epoch_1103_...
+    python -m prototype.pipeline --refresh analysis
 """
 from __future__ import annotations
 
 import argparse
 from pathlib import Path
 
-from src.prototype import analysis, build, checks, config, report
+from prototype import analysis, build, checks, config, report
 
 STAGES = ["build", "checks", "analysis", "report"]
 
