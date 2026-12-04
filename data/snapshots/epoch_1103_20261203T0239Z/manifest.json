@@ -1,0 +1,41 @@
+{
+  "epoch": 1103,
+  "slot": 476806348,
+  "slot_index": 310348,
+  "slots_in_epoch": 432000,
+  "rpc_url": "https://api.mainnet-beta.solana.com",
+  "stakewiz_url": "https://api.stakewiz.com/validators",
+  "files": {
+    "getEpochInfo": {
+      "file": "getEpochInfo.json.gz",
+      "sha256": "89664ed47cf5bdf947edf6fd9de99777f0248f63c5338888f0a52a307f27a071",
+      "pulled_at": "2026-12-03T02:39:13.126481+00:00"
+    },
+    "getVoteAccounts": {
+      "file": "getVoteAccounts.json.gz",
+      "sha256": "be5d892d63f7bfe02eb83a3d2ed36cf5d716e87ac31182eafb6feddb235ca626",
+      "pulled_at": "2026-12-03T02:39:13.234333+00:00"
+    },
+    "getClusterNodes": {
+      "file": "getClusterNodes.json.gz",
+      "sha256": "c5a1be5d543044ecc5270dc3e8557eb413f4aa876fc7db09fc4f0527dd79911b",
+      "pulled_at": "2026-12-03T02:39:13.333449+00:00"
+    },
+    "getBlockProduction": {
+      "file": "getBlockProduction.json.gz",
+      "sha256": "034ec5dcc34c39f825daf0b238f2bf16ec62eb08a7fc5d7e959f407a38347090",
+      "pulled_at": "2026-12-03T02:39:13.378850+00:00"
+    },
+    "stakewiz_validators": {
+      "file": "stakewiz_validators.json.gz",
+      "sha256": "16596651aead41d6faeec1f6028f09707e202d8c0d5b35578c865190bc4af542",
+      "pulled_at": "2026-12-03T02:39:19.241490+00:00"
+    }
+  },
+  "counts": {
+    "vote_accounts_current": 644,
+    "vote_accounts_delinquent": 29,
+    "cluster_nodes": 3796,
+    "stakewiz_validators": 667
+  }
+}
