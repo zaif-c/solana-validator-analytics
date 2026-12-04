@@ -1,7 +1,10 @@
 """Paths, data sources and analysis constants for v3.
 
-v3 analyzes one frozen snapshot of the staked Solana validator set. Every stage
-reads files on disk; only `src.snapshot` touches the network.
+v3 analyzes a frozen history of validator behavior before Votor: Trillium's
+per-validator, per-epoch data for epochs 703-1063. Only `src.fetch` touches the
+network; every other stage reads files on disk.
+
+Decisions behind these values are in CONTEXT.md (decision log) and docs/.
 """
 from __future__ import annotations
 
@@ -10,117 +13,155 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 
-# --- Data sources ----------------------------------------------------------
-RPC_URL = os.environ.get("SVA_RPC_URL", "https://api.mainnet-beta.solana.com")
-STAKEWIZ_URL = "https://api.stakewiz.com/validators"
-HTTP_TIMEOUT = 120
+# --- Window ------------------------------------------------------------------
+EPOCH_FIRST = 703   # TVC activation: first epoch where every v3 feature exists (decision #21)
+EPOCH_LAST = 1063   # last epoch before Votor (1064 is mixed TowerBFT/Votor; decision #3)
+EPOCHS = range(EPOCH_FIRST, EPOCH_LAST + 1)
+
+# --- Trillium API ------------------------------------------------------------
+TRILLIUM_BASE = "https://api.trillium.so"
+ENDPOINTS = {
+    "epoch_data": "/epoch_data/{epoch}",
+    "validator_rewards": "/validator_rewards/{epoch}",
+}
+MAX_REQUESTS_PER_SECOND = 5      # Trillium allows 10/s (burst 40); stay at half
+HTTP_TIMEOUT = 300               # seconds; validator_rewards files are 7-14 MB
+MAX_RETRIES = 6
 USER_AGENT = "solana-validator-analytics/v3 (research)"
+ATTRIBUTION_KEYS = ("_Trillium_Attribution", "_Trillium_License", "_Trillium_License_URL")
+CREDIT_LINE = "Data: Trillium (trillium.so)"   # required on every figure (CC BY 4.0)
+CREDIT_MD = "Data: [Trillium](https://trillium.so), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)"
 
-# RPC methods pulled into every snapshot, saved as <name>.json.gz
-RPC_METHODS = ["getEpochInfo", "getVoteAccounts", "getClusterNodes", "getBlockProduction"]
+# --- Protocol constants (constant across the whole window) --------------------
+SLOTS_PER_EPOCH = 432_000
+TVC_MAX_CREDITS_PER_SLOT = 16
+MAX_VOTE_CREDITS = SLOTS_PER_EPOCH * TVC_MAX_CREDITS_PER_SLOT   # 6,912,000
 
-LAMPORTS_PER_SOL = 1_000_000_000
+# Slot-time target by epoch (basis changes inside the window). (first_epoch, ms)
+SLOT_TARGET_MS = [(EPOCH_FIRST, 400), (1020, 350), (1024, 300), (1037, 250)]
 
 
-# --- Paths -------------------------------------------------------------------
+def slot_target_ms(epoch: int) -> int:
+    ms = SLOT_TARGET_MS[0][1]
+    for first, value in SLOT_TARGET_MS:
+        if epoch >= first:
+            ms = value
+    return ms
+
+
+# --- Concentration -------------------------------------------------------------
+STAKE_THRESHOLDS = {"20%": 0.20, "33.3%": 1 / 3, "40%": 0.40}   # decision #13
+GROUP_DIMENSIONS = ["country", "metro", "asn", "client_family"]  # independence groupings
+
+# --- Known problems (decision #23) ----------------------------------------------
+KNOWN_PROBLEM_EPOCHS = {
+    951: "voted_slots undercounted for everyone (participation ~0.96, credits per voted slot > 16)",
+    1000: "sw_vote_success broken (not a v3 feature; listed for completeness)",
+}
+# --- Problem-epoch handling (decision #29) ---------------------------------------
+# Each vote metric has an analysis-ready column (plain name), the untouched value
+# (`<metric>_raw`) and `<metric>_source`: raw | rescaled | capped | dropped | missing.
+# voted_slots undercounted by one factor for everyone: rescale (factor measured from the data).
+RESCALE_VOTED_SLOTS_EPOCHS = (869, 949)
+# voted_slots unusable (0 for everyone; uneven undercount; most vote data missing):
+# participation and credits per voted slot dropped. Efficiency (on-chain epoch_credits) stays.
+DROP_VOTED_SLOTS_EPOCHS = (889, *range(950, 963), 987)
+# Values just past the ceiling are rounding (840, 891, 919) or a tiny overcount (1024-1037):
+# set to the ceiling. Values past these tolerances are impossible and dropped.
+CPVS_TOLERANCE = 16.01
+PARTICIPATION_TOLERANCE = 1.002
+# epoch_credits far below vote_credits for the same row means epoch_credits was cut short
+# (epoch 1010: 84 rows at exactly 0.774 of the maximum while vote_credits was normal).
+# Efficiency is dropped for such rows; elsewhere the two never differ by more than 10%.
+EPOCH_CREDITS_MIN_RATIO = 0.9
+# Fields that are counts and must be whole numbers (checked in preprocessing).
+COUNT_FIELDS = ["leader_slots", "blocks_produced", "voted_slots", "vote_credits", "epoch_credits", "asn"]
+# Trillium: ~510 unconfirmed activated_stake rows in 552-851, not identified.
+STAKE_CORRECTION_PERIOD = (EPOCH_FIRST, 851)
+
+# --- Validation thresholds (decision #27). They raise flags or stop; they never change data.
+MISSING_STAKE_FLAG = 0.01          # (a) flag epoch if > 1% of population stake lacks a metric
+UNMAPPED_CLIENT_STAKE_STOP = 0.005 # (b) stop if > 0.5% of stake runs an unmapped client name
+MAX_LINK_KEYS = 5                  # (c) flag a linked node history with > 5 keys
+JUMP_FACTOR = 5.0                  # (d) flag median move > 5x the usual neighbor change
+COUNT_JUMP = 0.10                  # (d) flag validator count change > 10% in one epoch
+
+# --- Cleaning tables ------------------------------------------------------------------
+# Values that mean "unknown" even though they are not null. Converted to null and counted.
+EMPTY_STRINGS = {"", "-", "null", "None", "N/A", "n/a", "unknown", "Unknown", "[NULL]"}
+
+# Country names that refer to the same country -> one canonical name.
+COUNTRY_ALIASES = {
+    "Czech Republic": "Czechia",
+}
+
+# Client family, keyed by the client *name* in Trillium's `client_type` ("Name (code)").
+# Codes are reused across names (9, 11), so the code is never used for mapping.
+# One family column (decision #26); Frankendancer counts as Firedancer.
+# Each lineage was checked against public sources and against the version numbers the
+# clients report (Agave lineage = majors 1-4; Firedancer lineage = 0.x, and from 2026
+# calendar-style majors such as 26.9.x); see docs/trillium-data-reference.md "Client
+# families". "unverified" = not confirmed (none at present).
+CLIENT_FAMILY = {
+    # Agave lineage (Solana Labs -> Agave, and forks of it)
+    "Solana_Labs": "Agave",
+    "Agave": "Agave",
+    "Jito_Labs": "Agave",
+    "Jito_Agave": "Agave",
+    "Jito_BAM": "Agave",
+    "Paladin": "Agave",
+    "Rakurai": "Agave",
+    "Harmonic": "Agave",
+    "Raiku": "Agave",
+    # Firedancer lineage (Frankendancer included, decision #26)
+    "Firedancer": "Firedancer",
+    "Frankendancer": "Firedancer",
+    "FireBAM": "Firedancer",
+    "FrankenBAM": "Firedancer",
+    "FD_Harmonic": "Firedancer",
+    "Harmonic_Firedancer": "Firedancer",
+    "Harmonic_Frankendancer": "Firedancer",
+    # Trillium's earlier name for code 9 (epochs 954-1026), renamed Harmonic_Firedancer at
+    # 1027 (Trillium appendix). Versions 0.1.x and 26.8.x are Firedancer-lineage.
+    "Harmonic_Major": "Firedancer",
+}
+UNKNOWN_CLIENT_NAMES = {"Unknown"}
+
+
+# --- Paths ------------------------------------------------------------------------
 def data_dir() -> Path:
     return Path(os.environ.get("SVA_DATA_DIR", ROOT / "data"))
 
 
-def snapshots_dir() -> Path:
-    return data_dir() / "snapshots"
+def raw_dir() -> Path:
+    """Raw Trillium responses, gzipped, unchanged. Gitignored."""
+    return data_dir() / "raw" / "trillium"
+
+
+def raw_path(endpoint: str, epoch: int) -> Path:
+    return raw_dir() / endpoint / f"{epoch}.json.gz"
+
+
+def manifest_path() -> Path:
+    """Pins the exact upstream version analyzed. Tracked in git."""
+    return data_dir() / "manifest" / "trillium.json"
 
 
 def processed_dir() -> Path:
-    return data_dir() / "processed"
+    return data_dir() / "processed" / "v3"
 
 
-def validators_path() -> Path:
-    return processed_dir() / "validators.parquet"
+def panel_path() -> Path:
+    return processed_dir() / "panel.parquet"
 
 
-def checks_path() -> Path:
-    return processed_dir() / "checks.json"
+def epochs_path() -> Path:
+    return processed_dir() / "epochs.parquet"
 
 
-def results_path() -> Path:
-    return processed_dir() / "results.json"
+def checks_dir() -> Path:
+    return processed_dir() / "checks"
 
 
-def tables_dir() -> Path:
-    return processed_dir() / "tables"
-
-
-def figures_dir() -> Path:
-    return processed_dir() / "figures"
-
-
-def clusters_path() -> Path:
-    return processed_dir() / "clusters.parquet"
-
-
-# --- Analysis constants ------------------------------------------------------
-# Stake thresholds for Nakamoto-style coefficients ("how many entities control
-# at least this share of stake?").
-#   0.20 : Alpenglow's Byzantine-stake bound
-#   1/3  : classic BFT / TowerBFT halting threshold
-#   0.40 : Alpenglow's combined bound (20% Byzantine + 20% crashed)
-STAKE_THRESHOLDS = {"20%": 0.20, "33.3%": 1 / 3, "40%": 0.40}
-
-# Grouping dimensions for concentration / correlated-failure analysis.
-# Keys are column names in validators.parquet.
-CONCENTRATION_DIMENSIONS = {
-    "country": "Country (IP geolocation)",
-    "city": "City (IP geolocation)",
-    "asn": "Autonomous system (network operator)",
-    "ip_org": "Hosting provider (ASN organization)",
-    "asn_city": "Data center proxy (ASN + city)",
-    "client_id": "Client build (gossip clientId)",
-    "client_family": "Client codebase family",
-}
-
-# Gossip clientId -> codebase family. Forks share their parent's failure modes.
-CLIENT_FAMILY = {
-    "Agave": "Agave",
-    "JitoLabs": "Agave",
-    "AgaveBam": "Agave",
-    "HarmonicAgave": "Agave",
-    "Rakurai": "Agave",
-    "Raiku": "Agave",
-    "Firedancer": "Firedancer",
-    "HarmonicFiredancer": "Firedancer",
-    "FireBAM": "Firedancer",
-}
-UNKNOWN = "Unknown"
-
-# Number of most recent *complete* epochs used for vote-credit performance.
-CREDIT_EPOCHS = 4
-
-# Reliability metrics reported against stake. `rel_credits` (vote credits per SOL
-# vs the epoch median) is computed but left out: after Votor its epoch-to-epoch
-# rank correlation is weak (~0.2 at epoch 1103), so it is mostly noise. checks.json
-# reports that correlation for each snapshot.
-RELIABILITY_METRICS = ["skip_rate", "vote_success", "uptime"]
-
-# --- Archetype clustering ----------------------------------------------------
-ARCHETYPE_FEATURES = [
-    "log_stake",
-    "commission",
-    "skip_rate",
-    "vote_success",
-    "age_epochs",
-    "is_jito",
-]
-# Validators left out of clustering because they are not functioning: delinquent, or
-# Stakewiz vote success / uptime below this percent. Without this, k=2 just splits
-# off the ~40 dead validators. They are reported as their own group.
-ARCHETYPE_MIN_ACTIVITY_PCT = 50.0
-# "rank": percentile-rank each feature before standardizing, so a few extreme
-# values (commission 100, skip rate 0.19) do not define the clusters. "standard":
-# plain z-scores, as in v1/v2.
-ARCHETYPE_SCALING = "rank"
-PCA_VARIANCE = 0.85          # keep the fewest PCs explaining at least this share
-K_RANGE = range(2, 11)
-N_CLUSTERS = None            # None -> pick k with the best silhouette in K_RANGE
-RANDOM_STATE = 42
-N_INIT = 10
+def history_dir() -> Path:
+    return processed_dir() / "history"

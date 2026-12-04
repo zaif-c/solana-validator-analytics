@@ -6,7 +6,7 @@ Sources joined:
   getClusterNodes     client build, version, gossip IP                       (key: node identity)
   Stakewiz            geolocation, ASN, hosting org, vote success, uptime    (key: vote pubkey)
 
-    python -m src.build [--snapshot PATH] [--refresh]
+    python -m src.prototype.build [--snapshot PATH] [--refresh]
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from src import config, snapshot as snap
+from src.prototype import config, snapshot as snap
 
 
 # --- Per-source frames ---------------------------------------------------------

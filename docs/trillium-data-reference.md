@@ -96,7 +96,7 @@ Every field below that starts after 703 is **not** a v3 feature. The reasons are
 | `superminority` | In the smallest set of validators holding ≥33% of stake | 552 | |
 | `leader_slots`, `blocks_produced` | Leader slots assigned and blocks produced | 552 | Missing for validators with no leader slots (~2–4% per epoch) |
 | `skip_rate` | Percent of assigned leader slots that were skipped (lower is better) | 552 | **A string holding a percent** (`"0.13"` = 0.13%). Check it against 1 − blocks/leader_slots. |
-| `epoch_credits` | Total epoch credits earned | 552 (present in all samples) | The maximum per epoch changes at TVC (epoch 703): 432,000 before, 6,912,000 from 703 on. Normalize within each era, as v2 did. |
+| `epoch_credits` | On-chain TVC-weighted vote credits for the epoch (appendix) | 552 (present in all samples) | The maximum per epoch changes at TVC (epoch 703): 432,000 before, 6,912,000 from 703 on. Normalize within each era, as v2 did. |
 | `vote_credits`, `voted_slots`, `vote_credits_rank` | Credits for voting, slots voted on, and rank by credits (lower is better) | **654** (exact) | Same TVC caveat |
 | `avg_credit_per_voted_slot` | Credits earned per voted slot | **654** (exact); meaningful as timeliness only from **703** | Under TVC the maximum is 16 per slot, and fewer for late votes, so this **measures vote timeliness** (we saw 15.998 in epoch 900). Before TVC the value is about 1 (median 1.0 at epoch 700; about 16 at epoch 750), so it measures timeliness **only from 703**. |
 | `votes_cast` | Votes this validator cast on-chain | **904** (exact) | |
@@ -151,20 +151,17 @@ These come from a probe of the sampled `validator_rewards` files at epochs 700, 
   - This is missing data, not downtime.
   - Reading null as 0 would mark them as offline. Dropping them silently would bias that epoch's stake-weighted reliability.
 - Other epochs have 2–11 null-vote rows. Those are mostly tiny validators with no leader slots.
-- **`epoch_credits` can't stand in for `vote_credits`.** The gap between them isn't stable:
-  - equal for about half the validators at 750;
-  - median −1 at 900;
-  - median +14,755 at 1000;
-  - median −4,871 at 1063.
+- **`epoch_credits` vs `vote_credits` (corrected after the full run).** The sample gaps above (median −1 at 900) were missing-vs-present noise. Over all population rows the two are **identical in 703–962** and diverge from **963** (up to 2–5% of the maximum; Spearman 0.29–0.62 in 963–1000). The appendix defines `epoch_credits` as the **on-chain TVC-weighted credits**; `vote_credits` has no stated source and pairs with `voted_slots` (`avg_credit_per_voted_slot` = `vote_credits ÷ voted_slots` to 5e-6). v3 uses `epoch_credits` for efficiency and keeps credits per voted slot on `vote_credits` (decision #31).
 
 **Sentinel values that aren't null.**
 - `provider` = `""` (empty string): 4 rows at 951 and 12 at 1000. These are Cherry and ServeTheWorld ASNs that are labeled elsewhere.
 - `client_type` = `"Unknown (null)"`, `"Unknown (21)"`, `"Unknown (71)"`, `"Unknown (231)"`.
+- `version` = `"[NULL]"` (297 rows in the full run).
 
 **Labels that vary.**
 - **Client codes are reused with different names:**
-  - `9` = `Harmonic_Major` and `Harmonic_Firedancer`;
-  - `11` = `FD_Harmonic` and `Harmonic_Frankendancer`.
+  - `9` = `Harmonic_Major` (954–1026), renamed `Harmonic_Firedancer` from 1027;
+  - `11` = `FD_Harmonic` (924–1026), renamed `Harmonic_Frankendancer` from 1027.
 
   Map client families by name, not by code. The names seen in the samples are:
   - Jito_Labs, Jito_BAM, Agave, Solana_Labs, Paladin, Harmonic, Harmonic_Major, Rakurai, Raiku;
@@ -184,6 +181,36 @@ These come from a probe of the sampled `validator_rewards` files at epochs 700, 
 - 317 changed IP, 213 changed country and 212 changed ASN.
 - Only 7 changed country without an IP change, which is probably a geolocation-database update.
 - So location follows the node's IP over time, and the concentration history reflects real moves rather than today's location applied to the past. Where the geolocation comes from is still undocumented.
+
+### Client families (verified 2026-12-03)
+
+`client_type` names are mapped to one family column (decision #26). Each lineage was checked two ways:
+1. **Public sources:**
+   - Paladin is a fork of Jito-Solana and is now reported defunct ([Blockworks](https://blockworks.co/news/inside-solanas-expanding-client-stack), [Solana Compass](https://solanacompass.com/projects/paladin)).
+   - Rakurai is a Jito-Solana fork with its own scheduler ([Solana Compass](https://solanacompass.com/projects/rakurai_io)).
+   - Harmonic ships an Agave fork (Salsa) and a Firedancer fork (Samba) ([harmonic.gg](https://harmonic.gg/validators)).
+   - Raiku's later client is undocumented ([Solana Compass](https://solanacompass.com/projects/raiku)).
+2. **The version numbers in the data:** Agave-lineage builds report majors 1–4; Firedancer-lineage builds report 0.x, and from 2026 calendar-style majors (26.8.x–26.10.x for Firedancer, FireBAM and Harmonic_Firedancer).
+
+| Name(s) | Family | Evidence |
+|---|---|---|
+| Solana_Labs, Agave, Jito_Labs, Jito_BAM, Paladin, Rakurai | Agave | Sources + versions (e.g. Paladin 3,587 Agave-scheme rows vs 37) |
+| Harmonic | Agave | Versions: 2,097 Agave-scheme rows vs 45. The Firedancer builds have their own names. |
+| Raiku | Agave | Versions: all 25 rows Agave-scheme |
+| Firedancer, FireBAM, FD_Harmonic, Harmonic_Firedancer | Firedancer | Names + versions (mostly 0.x) |
+| Frankendancer, FrankenBAM, Harmonic_Frankendancer | Firedancer | Decision #26; versions 0.x |
+| Harmonic_Major | Firedancer | Trillium's earlier name for code 9 (epochs 954–1026); renamed `Harmonic_Firedancer` at 1027 (appendix). Versions `0.1.x`, `26.8.2`. |
+| `Unknown (null)`, `Unknown (21)` and other `Unknown (…)` | null | Unknown client |
+
+About 1.25% of population rows (after the 26.x fix, decision #32) report a version from the other codebase than their client name, for example a `Jito_Labs` row with a `0.x` version. The two fields may be collected at different times. These rows are flagged (`flag_version_family_mismatch`); the family follows the name.
+
+### Problem epochs found in the full window (2026-12-03)
+
+See CONTEXT.md §7 "What the first full run found" for the table, and the decision on handling (open). In short:
+- `voted_slots` is wrong network-wide in 869 and 949 (uniform undercount), 950 (zero), 951–962 (non-uniform undercount) and 1024–1037 (slight overcount).
+- `vote_credits` is unaffected in all of them.
+- Vote fields are missing for > 1% of stake in 20 epochs in 877–987, with `epoch_credits` present. 987 is missing for 99.99% of stake.
+- `epoch_credits` cut short at 1010 for 84 validators (9.2% of stake): all at efficiency 0.774 while `vote_credits` is normal.
 
 **Checked and fine.**
 - `skip_rate` matches `100 × (1 − blocks_produced / leader_slots)` to within 0.05 in all 10,173 rows that have leader slots.

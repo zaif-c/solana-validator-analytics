@@ -8,3 +8,5 @@ data/processed/
 # Raw Trillium history (~400 MB gzipped): kept out of git; the manifest in data/manifest/ pins the version
 data/raw/
 *.part
+# Fetch logs
+*.log

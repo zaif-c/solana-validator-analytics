@@ -4,8 +4,8 @@ A snapshot is a folder data/snapshots/epoch_<E>_<YYYYMMDDTHHMMZ>/ holding the ra
 responses (gzipped JSON) plus manifest.json. Later stages only read snapshots, so
 the analysis is reproducible from the frozen files.
 
-    python -m src.snapshot            # pull a new snapshot
-    python -m src.snapshot --list     # list frozen snapshots
+    python -m src.prototype.snapshot            # pull a new snapshot
+    python -m src.prototype.snapshot --list     # list frozen snapshots
 """
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ import json
 from datetime import datetime, timezone
 from pathlib import Path
 
-from src import config
+from src.prototype import config
 
 
 def _post_rpc(session, method: str, params: list | None = None) -> dict:
@@ -101,7 +101,7 @@ def latest_snapshot() -> Path:
     snaps = list_snapshots()
     if not snaps:
         raise FileNotFoundError(
-            f"No snapshot in {config.snapshots_dir()}. Run `python -m src.snapshot` first."
+            f"No snapshot in {config.snapshots_dir()}. Run `python -m src.prototype.snapshot` first."
         )
     return snaps[-1]
 

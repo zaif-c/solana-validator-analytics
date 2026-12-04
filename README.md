@@ -32,8 +32,11 @@ v3 uses a **frozen history** from Trillium's public API: one row per validator p
 | Part | State |
 |---|---|
 | Scope, a good-relay definition, data-source review | Done; see the docs below |
-| v3 pipeline (fetch Trillium history → panel → checks → descriptive history → tiers → report) | **Not built yet** |
-| Prototype in `src/` | Works, but it analyzes **one current-state snapshot (epoch 1103) from Solana RPC and Stakewiz**. That's Votor-era data, so it's **not v3's dataset**. It was built on an earlier misreading of "static". Its metrics and concentration code carry over to v3; its snapshot code is a first draft of v4's collector. |
+| Download of Trillium history, epochs 703–1063 | **Done**: 722 files, checksums verified, version pinned in `data/manifest/trillium.json` |
+| Analysis table, checks with problem-epoch flags, descriptive-history figures and tables | **Built** and run once on the full data |
+| Handling of the problem epochs the checks found | Built (#29, #31): analysis-ready columns; efficiency on on-chain `epoch_credits` |
+| Written report, relay tiers | Not started |
+| Prototype in `src/prototype/` | Analyzes **one current-state snapshot (epoch 1103) from Solana RPC and Stakewiz**: Votor-era data, so **not v3's dataset**. Kept for reference and as a first draft of v4's collector. |
 
 ## Documentation
 
@@ -42,6 +45,7 @@ v3 uses a **frozen history** from Trillium's public API: one row per validator p
 | [`CONTEXT.md`](CONTEXT.md) | Full working context: version history, v3/v4 scope, the planned pipeline, decision log with tradeoffs, open questions |
 | [`docs/good-relay-definition.md`](docs/good-relay-definition.md) | What a good relay is, how each dimension is measured from pre-Votor data, eligibility, the proposed percentile → tier scoring, stake as the baseline, limits |
 | [`docs/trillium-data-reference.md`](docs/trillium-data-reference.md) | Trillium API facts, field meanings, which epochs carry which fields, known corrections, the Votor boundary, license |
+| [`docs/panel-dictionary.md`](docs/panel-dictionary.md) | Every column of the analysis table: source, derivation, units, what null means, flags |
 | [`docs/v3-design-history.md`](docs/v3-design-history.md) | How the design evolved and why, what v3 should and shouldn't be, and the evidence behind each decision |
 
 ## Data
@@ -56,8 +60,8 @@ Facts about the data that shape the analysis:
 - **Trillium restates history** at the same URLs when it fixes a calculation. v3 records each file's ETag and Last-Modified date, so results are tied to a specific upstream version.
 - **The window starts at TVC (epoch 703),** so vote-credit features mean the same thing throughout. The slot target still drops from 400 ms to 250 ms over epochs 1020–1037. Metrics are compared within each epoch (as percentiles) before being compared across epochs.
 - **The validator set shrinks** from 1,337 (epoch 703) to 658 (epoch 1063), mostly through a steady decline over Apr–Dec 2025. The larger 2024 exits fall before the window.
-- **Problem epochs are flagged** during validation. For example, epoch 951 undercounts voted slots for everyone.
-- **Raw history for the window is about 3 GB of JSON** (361 epochs). It's kept out of git; the analysis uses a trimmed parquet.
+- **Problem epochs are flagged** during validation, never silently fixed. The first full run found voted-slot counts that are wrong network-wide in 869, 949–962 and 1024–1037, and vote data missing for over 1% of stake in 20 epochs between 877 and 987. Details: CONTEXT.md §7.
+- **Raw history for the window is 3.1 GB of JSON** (373 MB gzipped, 361 epochs). It's kept out of git; the analysis uses a trimmed parquet.
 
 ## Credits and license
 
@@ -68,18 +72,19 @@ Facts about the data that shape the analysis:
 
 Validator metrics in `sw_*` fields come from [Stakewiz](https://stakewiz.com).
 
-## Running the prototype
-
-The prototype uses Votor-era snapshot data and is not the v3 analysis.
+## Running v3
 
 ```bash
 python3 -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
+pip install -r requirements.lock            # pinned versions (or requirements.txt)
 
-python -m src.pipeline                       # analyze the latest frozen snapshot (epoch 1103)
-python -m src.pipeline --refresh analysis    # after changing analysis code or config
-python -m src.snapshot                       # pull a new current-state snapshot (network)
-pytest                                       # unit tests + synthetic end-to-end run
+python -m src.fetch                         # download epochs 703-1063 from Trillium (~7 min, ~373 MB)
+python -m src.fetch --verify                # re-hash saved files against the manifest
+python -m src.pipeline                      # panel -> checks -> history (offline, < 1 min)
+python -m src.pipeline --refresh checks     # force a stage and everything after it
+pytest                                      # tests on synthetic data, no network
 ```
 
-Outputs go to `data/processed/`, which is gitignored: `report.md`, `figures/`, `tables/`, `results.json`, `checks.json`.
+Outputs go to `data/processed/v3/` (gitignored): `panel.parquet`, `checks/`, and `history/` (figures, tables, `summary.json`).
+
+The prototype still runs as `python -m src.prototype.pipeline` (outputs in `data/processed/prototype/`).

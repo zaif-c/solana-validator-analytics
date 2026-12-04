@@ -150,6 +150,28 @@ The user also asked to "lock in our understanding before making any changes" and
 
 ---
 
+### 2.12 Plan review and the build (2026-12-03, evening)
+
+- **User asked** for the build plan before building, then: "look thru ur plan and come up with areas that could go wrong… when we built v1 together, there were several crucial missed steps in data validation and cleaning… duplicate records, blank values that were misread as something else."
+- **Claude probed real Trillium samples** and found traps the plan would have missed (now in the data reference, "Data traps"):
+  - null identities;
+  - large validators with missing vote data (epoch 900, 5.5% of stake);
+  - sentinel strings;
+  - reused client codes;
+  - ASN label variants;
+  - rows outside Trillium's own validator count.
+- **Decisions that followed:**
+  - #24: population = validators with leader slots.
+  - #25: prototype moved to `src/prototype/`.
+  - #26: one client-family column. The user said: "Keep it simple for now… If we later see overlapping families failing together… we can further distinguish."
+  - #27: four validation thresholds that flag or stop but never change data.
+- **The user asked for a local commit before building**, with raw data gitignored (`f3495b9`).
+- **Build:**
+  - Download took 6.6 minutes, not the estimated 20–40.
+  - Client lineages were verified from public sources and from the data's version numbers. Harmonic_Major was left unverified at first; the appendix later resolved it (below).
+  - The first full run found many more problem epochs than the two known ones (CONTEXT.md §7). Claude's first exclusion rule missed two fake participation collapses (869, 950). It was replaced by one `flag_voted_slots_bad` rule (#28), which also stopped wrongly excluding efficiency. That interim rule was then replaced by analysis-ready columns (#29): rescale 869/949, cap values at the ceiling, drop 889/950–962/987 for the voted-slots metrics. Trillium's key-pairs appendix (shared by the user) defined `epoch_credits` as the on-chain value, so efficiency moved to it (#31). It also showed code 9 was renamed at 1027, which resolved Harmonic_Major (#32) and exposed a version-rule bug: 26.x calendar versions are Firedancer, not Agave.
+- **User:** "dont need to do a full run yet… lets talk about how that went." Then: "finish up the build" and asked whether the affected epochs can be corrected, need dropping, or something in between (open question 8).
+
 ## 3. What v3 should and shouldn't be
 
 **v3 IS:**
@@ -272,4 +294,4 @@ The user also asked to "lock in our understanding before making any changes" and
 5. **Stakewiz terms:** only relevant if `sw_*` fields appear anywhere. They aren't v3 features.
 6. **Which branch becomes `main`.**
 7. **The prototype code in `src/`:** move it to `src/prototype/` or set it aside for v4 when the v3 stages are built.
-8. **Next build step:** the Trillium fetch for 703–1063 (sequential, conditional requests, manifest) → panel parquet → checks with problem-epoch flags → descriptive history with figures credited to Trillium.
+8. **Built (2026-12-03):** fetch, panel, checks, history. Next: decide how to handle the problem epochs (CONTEXT.md §12 question 8), then review the distributions for tiers.

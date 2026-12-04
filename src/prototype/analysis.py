@@ -11,7 +11,7 @@ Sections:
   reliability    performance metrics, equal- vs stake-weighted, and vs stake size
   archetypes     clustering of validators into behavioral types
 
-    python -m src.analysis [--refresh]
+    python -m src.prototype.analysis [--refresh]
 """
 from __future__ import annotations
 
@@ -21,7 +21,8 @@ import json
 import numpy as np
 import pandas as pd
 
-from src import config, metrics
+from src import metrics
+from src.prototype import config
 
 # Validators flagged as underperforming, per metric: (direction, cutoff).
 UNDERPERFORMANCE = {

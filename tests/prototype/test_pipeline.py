@@ -3,7 +3,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from src import analysis, build, checks, config
+from src.prototype import analysis, build, checks, config
 
 EPOCH = 1103
 SOL = config.LAMPORTS_PER_SOL

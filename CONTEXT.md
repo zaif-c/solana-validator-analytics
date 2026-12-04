@@ -10,6 +10,7 @@ Full working notes for the project: why v3 exists, what it covers, what has been
 | `CONTEXT.md` (this file) | Everything: history, scope, decisions, plans, open questions |
 | `docs/good-relay-definition.md` | The agreed definition of a good relay, its dimensions, eligibility, the proposed percentile scoring and its nuances, stake as the baseline, limits |
 | `docs/trillium-data-reference.md` | Trillium API facts, field meanings, which epochs carry which fields, known corrections, the Votor boundary, license and attribution |
+| `docs/panel-dictionary.md` | Every column of the analysis table: source field, derivation, units, null meaning, flags; the checks outputs |
 | `docs/v3-design-history.md` | How the design got here: each change of direction with what prompted it and why, what v3 should and shouldn't be, how the user likes to work, and the numbers behind each decision |
 
 Last major revision: **2026-12-03**. The scope was redefined: v3 = frozen history from before Votor, v4 = the Votor era plus live collection.
@@ -135,34 +136,49 @@ Full text: `docs/good-relay-definition.md`.
 
 ---
 
-## 6. Current state of the code (prototype, 2026-12-02)
+## 6. Current state of the code (2026-12-03)
 
-**Important:** the code in `src/` is a **prototype built on a misreading of "static"**. It analyzes one current-state snapshot of epoch 1103 from Solana RPC and Stakewiz. That is Votor-era data, so it is **not v3's data**. It's kept because:
-- its **analysis parts carry over** to v3: `src/metrics.py`; the concentration analysis in `analysis.py`; the checks, caching and refresh pattern; report generation; and the testing approach with a synthetic dataset;
-- its **snapshot and join code is the start of v4's live collector**: `snapshot.py`, `build.py`.
-
-### What the prototype does
+### The v3 pipeline (built 2026-12-03)
 
 ```
-python -m src.snapshot   network → data/snapshots/epoch_<E>_<UTC>/ (gzipped raw RPC + Stakewiz JSON, manifest with SHA-256)
-python -m src.pipeline   offline, cached stages:
-   build    → data/processed/validators.parquet   (one row per vote account, all sources joined)
-   checks   → data/processed/checks.json
-   analysis → data/processed/results.json, tables/*.csv, clusters.parquet
-   report   → data/processed/report.md, figures/*.png
+python -m src.fetch      network → data/raw/trillium/{epoch_data,validator_rewards}/<e>.json.gz (gitignored)
+                         + data/manifest/trillium.json (tracked: ETag, Last-Modified, SHA-256, rows per file)
+python -m src.pipeline   offline; each stage re-runs when its inputs or code changed:
+   panel   → data/processed/v3/panel.parquet, epochs.parquet, checks/{cleaning_ledger,value_map,node_links,field_types}.csv
+   checks  → data/processed/v3/checks/{epoch_checks,epoch_flags,coverage,type_drift}.csv, checks.json
+   history → data/processed/v3/history/{figures/*.png, tables/*.csv, summary.json, index.md}
+pytest                   24 tests (12 v3 on synthetic Trillium files reproducing the data traps, 12 prototype)
 ```
 
 | File | Role |
 |---|---|
-| `src/config.py` | Paths (`SVA_DATA_DIR`, `SVA_RPC_URL`) and settings: stake thresholds 20/33.3/40%, concentration dimensions, client-family map, reliability metrics, clustering settings |
-| `src/snapshot.py` | Pulls `getEpochInfo`, `getVoteAccounts`, `getClusterNodes`, `getBlockProduction` and Stakewiz `/validators`. Writes gzipped JSON with checksums, which `load()` verifies. |
-| `src/build.py` | Joins the sources by vote pubkey and node identity. Derives `client_id`, `client_family`, `asn_city`, `skip_rate`, `log_stake`, `age_epochs`, `rel_credits`, `stake_rank`. |
-| `src/checks.py` | Read-only data-quality report |
-| `src/metrics.py` | Gini, HHI, effective number (1/HHI), Nakamoto coefficient, top-N share, Lorenz curve, `group_table` (**reusable in v3**) |
-| `src/analysis.py` | Sections: stake, concentration, reliability (equal- vs stake-weighted), archetypes |
-| `src/report.py` | Figures plus a Markdown report |
-| `src/pipeline.py` | Stage runner. `--refresh STAGE` cascades to later stages; a snapshot change forces `build`. |
-| `tests/` | `test_metrics.py` covers the metrics; `test_pipeline.py` runs a synthetic 60-validator snapshot end to end. 12 tests pass. |
+| `src/config.py` | Window, Trillium endpoints and rate limit, protocol constants, slot-target eras, stake thresholds, known problem epochs, the stake-correction period, validation thresholds (#27), cleaning tables (sentinels, country aliases, client-family map by name), paths |
+| `src/fetch.py` | Download and freeze (§7 "Download and storage"). `--recheck` asks Trillium whether saved files changed; `--verify` re-hashes saved files. |
+| `src/panel.py` | Builds the analysis table: sentinel → null, number parsing, client name/family, label cleaning, node linking, one row per (epoch, node), population, derived columns, row flags. Never imputes. Column definitions: `docs/panel-dictionary.md`. |
+| `src/checks.py` | Read-only validation and the per-epoch flag table. Hard stops: unmapped client stake > 0.5%, a numeric field arriving as text, duplicate keys. |
+| `src/history.py` | The descriptive history: 15 figures, 12 tables (§7). |
+| `src/pipeline.py` | Stage runner with input/code hashing (`--refresh STAGE` forces a re-run; `--fetch` downloads first). |
+| `src/metrics.py` | Gini, HHI, effective number, Nakamoto, top-N share, Lorenz, `group_table` (shared with the prototype) |
+| `requirements.lock` | Pinned package versions (`pip install -r requirements.lock`) |
+
+**First full run (2026-12-03):** 722 files, 0 failures, all checksums verified; 3.08 GB raw, 373 MB gzipped; 6.6 minutes to download. Panel: 346,285 rows, 332,150 in the population, 1,997 nodes in the population. The pipeline runs in under a minute.
+
+### The prototype (moved to `src/prototype/`, decision #25)
+
+The prototype was **built on a misreading of "static"**. It analyzes one current-state snapshot of epoch 1103 from Solana RPC and Stakewiz. That is Votor-era data, so it is **not v3's data**. It's kept for reference and as a first draft of v4's live collector (`snapshot.py`, `build.py`). It runs as `python -m src.prototype.pipeline` and writes to `data/processed/prototype/`.
+
+```
+python -m src.prototype.snapshot   network → data/snapshots/epoch_<E>_<UTC>/ (gzipped raw RPC + Stakewiz JSON, manifest with SHA-256)
+python -m src.prototype.pipeline   offline, cached stages: build → checks → analysis → report
+```
+
+| File | Role |
+|---|---|
+| `src/prototype/config.py` | Paths and settings for the snapshot analysis |
+| `src/prototype/snapshot.py` | Pulls `getEpochInfo`, `getVoteAccounts`, `getClusterNodes`, `getBlockProduction` and Stakewiz `/validators`, with checksums |
+| `src/prototype/build.py` | Joins the sources by vote pubkey and node identity |
+| `src/prototype/checks.py`, `analysis.py`, `report.py`, `pipeline.py` | Checks, stake/concentration/reliability/archetype analysis, figures, runner |
+| `tests/prototype/` | Synthetic 60-validator snapshot run end to end |
 
 ### Prototype findings (epoch 1103, 673 staked vote accounts, 424.5M SOL)
 
@@ -176,28 +192,28 @@ These are a preview of the Votor era (v4), not v3 results:
 
 ---
 
-## 7. Planned v3 pipeline (not built yet)
+## 7. The v3 pipeline
 
 ```
-fetch     Trillium /validator_rewards/<e> for e = 703..1063 (plus /epoch_data/<e>)
-          sequential, ≤10 req/s, conditional requests (If-None-Match / If-Modified-Since)
-          → raw/<e>.json.gz (unchanged, _Trillium_* keys kept) + manifest (ETag, Last-Modified, fetched_at, sha256, rows)
-panel     → panel.parquet: one row per (epoch, node), ~40 selected columns, numeric conversions,
-            era/basis tags (TVC, slot target, latency basis), attribution keys kept
-checks    → coverage table (which fields exist in which epochs), internal consistency checks, known-correction flags
-history   → descriptive history: concentration, reliability and set turnover over epochs 703–1063
-tiers     → per-dimension percentiles → tiers, with stake-baseline comparisons (after the definition is finalized)
-report    → figures (each with "Data: Trillium (trillium.so)") + Markdown summary
+fetch     Trillium /validator_rewards/<e> and /epoch_data/<e> for e = 703..1063
+          one request at a time, ≤5 req/s, key epochs then strides of 8/4/2/1; response checks; atomic writes
+          → raw/<endpoint>/<e>.json.gz (unchanged, _Trillium_* keys kept) + manifest
+panel     → panel.parquet: one row per (epoch, node); epochs.parquet; cleaning ledger
+checks    → per-epoch checks and flags; coverage; type drift; hard stops
+history   → descriptive history: set, stake concentration, group exposure, reliability, stake vs reliability
+tiers     → per-dimension percentiles → tiers, with stake-baseline comparisons (not built; after the distributions)
+report    → written report (later; the user deferred it on 2026-12-03)
 ```
 
 ### Download and storage
 
-- **Size:** 361 epochs (703–1063) × roughly 7–14 MB of raw JSON each, about **3 GB raw**. Gzipped it's around 400 MB (estimated, since JSON compresses well).
+- **Size (measured):** 722 files, **3.08 GB raw, 373 MB gzipped** on disk.
 - **Where things live:**
   - Raw gzipped files stay **outside git**, in local `data/` (gitignored) or a bucket.
   - **Git holds the code and the manifest.** The manifest pins exactly which version of Trillium's data was analyzed.
   - The analysis table is a **trimmed parquet** (about 40 of 280 columns, likely tens of MB). If reproducibility is needed, share it as a GitHub release file with the license keys and credit.
-- **Download time:** about 20–40 minutes sequentially. If time is short, an every-4th-epoch sample (about 90 epochs) is enough for trend charts first.
+- **Download time (measured):** 6.6 minutes, one request at a time. The order (key epochs 703, 1063, 951, 1000, then every 8th, 4th, 2nd epoch, then the rest) gets an evenly spread sample first, so format problems show up early.
+- **Fetch run, 2026-12-04 01:42–01:48 UTC:** this is the frozen version v3 analyzes. Its ETags and hashes are in the manifest.
 - **Re-downloads:** Trillium restates history at the same URLs. Re-running fetch uses conditional requests: `304` means unchanged, `200` means a corrected version, which is logged in the manifest.
 
 ### Data validation (decided 2026-12-03)
@@ -216,8 +232,28 @@ report    → figures (each with "Data: Trillium (trillium.so)") + Markdown summ
   - **Epoch 951:** `voted_slots` is undercounted across the set. Participation is about 0.96 for nearly everyone, and credits per voted slot are above 16, which TVC makes impossible. Because every validator shifts together, within-epoch percentiles cancel it out; absolute values from that epoch must not be used.
   - **Epoch 1000:** `sw_vote_success` is broken (90th percentile 5,379,289 for a field meant to be a percent).
   - Checks that catch these generally: credits per voted slot > 16 after TVC; participation > 1; any percent-valued field outside 0–100; an epoch's median shifting sharply from its neighbors; row-count jumps.
+- **What the first full run found (2026-12-03).** Many more problem epochs than the two known ones. How each is handled is decision #29 (below).
+
+  | Problem | Epochs | Evidence |
+  |---|---|---|
+  | `voted_slots` undercounted by one uniform factor | **869** (×0.7239), **949** (×0.9229) | Every validator's voted slots ÷ (credits ÷ 16) is the same to 4 decimals (p5–p95 0.7238–0.7241 at 869), so a truncated counting window is the likely cause. Credits are normal. |
+  | `voted_slots` = 0 for everyone | **950** | Credits are normal (median efficiency 0.9986) |
+  | `voted_slots` undercounted, not uniformly | **951–962** | Credits per voted slot > 16 in ~740–756 rows per epoch. Validator ratios spread (p5 0.90–0.95, median 0.99), so a single factor can't undo it. |
+  | Credits per voted slot just above 16 | **840** (220 rows), 891 and 919 (1 row each) | Ratio 0.9997–0.9999: a rounding or boundary effect at the ceiling, not an undercount |
+  | `voted_slots` slightly above 432,000 | **1024–1037** (117–447 rows per epoch) | Participation up to 1.0012. Coincides with the 300 ms slot-target period (1024–1036) plus 1037. 95–98% of validators sit at ≥ 0.999 in those epochs. |
+  | Vote fields missing for > 1% of population stake | **20 epochs, 877–987** (877, 879, 880, 883, 889, 890, 892, 893, 900, 907, 911, 914, 916, 919, 920, 924, 926, 933, 935, 987) | Rows keep `epoch_credits`. Within these epochs `epoch_credits` equals `vote_credits` exactly for 62–96% of rows that have both (p95 gap ≤ 26 credits, 0.0004%). Epoch 889: 36.6% of stake missing. **Epoch 987: 99.99% missing.** |
+  | Population count below Trillium's by > 1% | 760, 826, 832, 834, 844, 845 | Staked validators with votes but null leader-slot data (0.02–0.19% of stake) |
+  | Jump flags | Mostly the epochs above, plus 831–832, 885, 902, 905, 909, 979, 1003, 1015, 1028–1029 | Marked only; may be real events |
+  | Unchanged | 1000 | `sw_vote_success` broken, but v3 doesn't use it |
+  | `epoch_credits` cut short for a subset | **1010** (84 rows, 9.2% of stake) | Efficiency exactly 0.774 for all of them while `vote_credits` is normal (~0.997). Found after efficiency moved to `epoch_credits`; nowhere else is `epoch_credits` < 0.9 × `vote_credits`. |
+
+- **The two credit fields diverge from epoch 963.** `epoch_credits` and `vote_credits` are identical in 703–962, then from 963 on differ by up to 2–5% of the maximum (95th percentile) and rank validators differently (Spearman 0.29–0.62 in 963–1000, 0.84 at 1063). Trillium's key-pairs appendix settles which is which: `epoch_credits` is the **on-chain TVC-weighted vote credits** (the value rewards are paid on; `vote_credits_rank` ranks by it); `vote_credits` has no stated source. **Efficiency uses `epoch_credits` (decision #31).** Credits per voted slot stays Trillium's `vote_credits ÷ voted_slots` (matches to 5e-6): from 963, `epoch_credits ÷ voted_slots` exceeds 16.01 in 43% of rows, so the two fields come from different pipelines and can't be mixed in one ratio.
+- **Problem-epoch handling (decision #29, built).** Each vote metric has an analysis-ready column (plain name), `<metric>_raw` and `<metric>_source` (`raw`, `rescaled`, `capped`, `dropped`, `missing`); every later stage reads only the plain name. 869 and 949 are rescaled by a factor measured from the data; values within 16.01 / 1.002 of the ceiling are set to it; 889, 950–962 and 987 drop participation and credits per voted slot. Efficiency on `epoch_credits` survives every problem epoch (309 null rows in the whole population, never above the maximum). Two rules found on the full run: a row whose two voted-slots metrics disagree (one impossible) loses both (869: 22 validators, 2.1% of stake, undercounted beyond the epoch factor), and efficiency is dropped where `epoch_credits` < 0.9 × `vote_credits` (1010 only). The history leaves an epoch out of a metric's line when > 1% of stake has no usable value. Interim rule #28 is retired.
+- **Result of the re-run (2026-12-03):** factors 0.7238 (869) and 0.9228 (949). Participation and credits per voted slot leave out **34 epochs** (was 50): 869, 889, 950–962, 987, and 18 epochs in 877–935 where vote fields are missing for 2.4–40% of stake (mostly large validators, so not random). **Efficiency leaves out 1 epoch** (1010; was 20). Population rows by source, participation: raw 313,528, dropped 10,243, capped 4,141, missing 2,617, rescaled 1,621.
 
 ### Descriptive history: what goes to the supervisor first
+
+Built (`src/history.py`): 15 figures and 12 tables answering the questions below. The supervisor meeting moved to 2026-12-04.
 
 Questions, each shown both stake-weighted and equal-weighted where it applies:
 1. **The validator set:** how many validators per epoch, entries and exits, how long they stayed, and the survivors at 1063. Within the window the set shrinks from 1,337 (703) to 658 (1063). Most of that is a steady decline over 775–900 (Apr–Dec 2025, −443). The largest single-epoch drop in the window is 707 (−71). The sharper 2024 exits (552–575) fall before the window.
@@ -241,7 +277,7 @@ Every figure carries the footer "Data: Trillium (trillium.so)".
 | validators.app | Not used | Needs a token | Alternative if needed |
 | Dune / Allium | Not used | Account or paid | Historical alternatives |
 | Glassnode latency monitor | Not used (latency deferred) | — | Measures QUIC handshakes from probes to about 760 validators, not between validators |
-| Jito StakeNet ValidatorHistory (on-chain) | Not used directly | On-chain | Up to 512 epochs per validator; Trillium's `client_type` comes from it |
+| Jito StakeNet ValidatorHistory (on-chain) | Not used yet; **noted for later** (#30) | On-chain, free via RPC | Up to 512 epochs per validator, including epoch credits; Trillium's `client_type` comes from it. Could arbitrate the credit-field divergence from 963. |
 
 **Attribution, required by license:**
 - `Data: Trillium` linked to https://trillium.so wherever the data appears publicly.
@@ -284,6 +320,11 @@ Dates are when the decision was made or last changed. Superseded decisions are k
 | 25 | 2026-12-03 | Move the prototype to `src/prototype/` for reference; it may move to v4 later | Leave it in `src/`; remove it from v3 | Avoids module-name clashes with the v3 stages and keeps the code runnable. |
 | 26 | 2026-12-03 | **One client-family column**, mapped from the client *name* (Trillium reuses codes). Frankendancer goes in the Firedancer family. Clients whose lineage can't be confirmed are labeled "unverified"; unknown codes "unknown". | Two columns (runtime family and networking family) | Keep it simple. Split further only if the data later shows overlapping families failing together or another family-related insight. Frankendancer: built by the Firedancer team, commonly counted as Firedancer in client-diversity figures, and its networking (the relay-relevant part) is Firedancer's. |
 | 27 | 2026-12-03 | Validation thresholds (they raise flags or stop the build; they never change the data): (a) flag an epoch when >1% of stake is missing a metric; (b) stop the build when >0.5% of stake runs a client name not in the family map, until it's added; (c) flag a linked node history with >5 keys (identities + vote accounts); (d) flag an epoch whose metric median moves >5× its usual neighbor-to-neighbor change, or whose validator count changes >10% in one epoch | Other cutoffs; no automatic flags | (a) catches epoch 900 (5.5%) but not routine ~0.01% gaps. (b) keeps new clients from silently dropping out of family charts. (c) samples peak at 4 keys, so more suggests a linking bug. (d) catches events like 951. (d) gets tuned once the full series is seen. |
+| 28 | 2026-12-03 | **Interim:** one row flag, `flag_voted_slots_bad`, covers every `voted_slots` problem and removes participation and credits per voted slot for that row; efficiency (credits only) is kept. Whole epochs are left out of a metric's absolute series when the problem is network-wide. | Separate flags per symptom (first version) | The first version excluded efficiency for overcounts that don't affect credits, and missed epoch 950 (voted slots 0) and 869 (undercount), which showed fake participation collapses. **Retired by #29.** |
+| 29 | 2026-12-03 | **Problem-epoch handling (agreed parts).** Each affected metric gets one analysis-ready column for every row: equal to Trillium's value where it's accurate, corrected where a correction is supported, null where dropped, with the raw value kept beside it and a column saying which applied. Downstream work reads only the analysis-ready column. Corrections: 869 and 949 voted slots rescaled by the epoch's uniform factor. Kept as-is: 1024–1037 overcount (≤0.12%, treated as at the ceiling, no longer excluded); credits per voted slot up to 16.01 (ceiling rounding, e.g. 840); the 6 count-mismatch epochs (population is leader-slot based). Dropped for participation and credits per voted slot: 950, 951–962, 889 and 987. Preprocessing checks that credit and slot counts are whole numbers. | Exclude whole epochs (interim #28); overwrite raw values | One column for analysis avoids raw-then-fallback logic everywhere. Raw stays for audit. Naming and credit field settled in #31. 987 keeps efficiency (on `epoch_credits`). |
+| 30 | 2026-12-03 | Jito StakeNet ValidatorHistory (on-chain, last 512 epochs of per-validator epoch credits, stake, version, client) **noted for later**, not used now | Use it now as an independent credits check | User: "we wont do that rn, but keep note of that for later." It is the natural arbiter for the credit-field divergence from epoch 963 (§7). |
+| 31 | 2026-12-03 | **Vote-credit efficiency uses `epoch_credits`** (on-chain TVC-weighted credits) ÷ 6,912,000. Credits per voted slot stays on Trillium's `vote_credits ÷ voted_slots`. Analysis-ready columns named `<metric>`, `<metric>_raw`, `<metric>_source`. | `vote_credits` for efficiency; "estimated" column names | Trillium's appendix defines `epoch_credits` as the on-chain value (user: "leaning towards using epoch credits if thats the on-chain calculation"). It's present when the vote fields are missing (877–987), so no fill-in is needed and 987 keeps efficiency. Mixing it with `voted_slots` breaks the 16-credit ceiling from 963, so the timeliness ratio stays within one source. |
+| 32 | 2026-12-03 | `Harmonic_Major` → Firedancer family; Firedancer-lineage versions include calendar-style majors (26.x) | Keep "unverified"; treat every major ≥ 1 as Agave | Trillium's appendix: code 9 was `Harmonic_Major` until 1026 and `Harmonic_Firedancer` from 1027 (code 11 likewise `FD_Harmonic` → `Harmonic_Frankendancer`). Firedancer, FireBAM and Harmonic_Firedancer report 26.8–26.10 versions. Version/family mismatch falls to 1.25% of rows (1.2% of stake), mostly Jito_Labs reporting 0.503.x in 703–796 and Frankendancer reporting 2.x before 868. |
 | S1 | 2026-12-02 | ~~v3 = static analysis of one current snapshot (RPC + Stakewiz)~~ | — | **Superseded by #2.** It was a misreading of "static". The code is kept as a v4 prototype. |
 | S2 | 2026-12-02 | ~~One row per vote account~~ | — | **Superseded by #7** |
 | S3 | 2026-12-02 | ~~`rel_credits` computed but excluded~~ | — | Still true for the prototype. In v3 (pre-Votor) credits are valid: use credits per voted slot for timeliness. |
@@ -310,10 +351,10 @@ Dates are when the decision was made or last changed. Superseded decisions are k
 
 ## 11. Not done yet
 
-- **Nothing in v3 is committed.** The `v3` branch isn't pushed, so the v1/v2 README links to it return 404.
-- The v3 fetch, panel, checks, history, tiers and report stages aren't built (§7).
-- The prototype code is still in `src/`. Decided (#25): move it to `src/prototype/` at the start of the build.
-- The README still lists the prototype commands. They work, but on Votor-era snapshot data.
+- **Commits:** the first local commit (`f3495b9`, docs and prototype) exists. The pipeline code, tests and manifest since then are **not committed**. Nothing is pushed, so the v1/v2 README links to the `v3` branch return 404.
+- **The written report** for the descriptive history (the user deferred it on 2026-12-03). The history stage writes figures, tables, `summary.json` and an index only.
+- **Tiers** (after reviewing the distributions).
+- The history figures were generated before the last layout fix; the next pipeline run regenerates them.
 
 ---
 
@@ -321,18 +362,21 @@ Dates are when the decision was made or last changed. Superseded decisions are k
 
 1. **Percentile scoring:** confirm the per-category percentiles → tiers proposal, the tier cutoffs (for example 20/80) and the absolute floors.
 2. **Eligibility:** the minimum number of epochs N a node needs in 703–1063 to be scored. *(The window was decided 2026-12-03: 703–1063 for all of v3.)* Background: Exact first epochs: credits/voted slots 654, timeliness via credits 703 (TVC), Stakewiz 813, xShin/slot duration 904, vote latency 951. Share of 1063's validators already present: 55% at 700, 66% at 775, 89% at 904, 92% at 951. The alternative of separate windows (history from 552, tiers from 703) was considered and rejected in favor of one consistent window.
-3. **Where Trillium's geolocation comes from,** and how often it's refreshed.
-4. **Exact first epoch per field.** The checks stage will compute it.
+3. ~~Where Trillium's geolocation comes from~~ **Answered:** ip-api Geo-IP lookups of the TPU IP seen in the epoch (Trillium appendix); `provider` is Trillium's one canonical label per ASN. Refresh cadence still unknown.
+4. **Exact first epoch per field.** Bisected (see the data reference); in 703–1063 every v3 field is present in every epoch (`checks/type_drift.csv`).
 5. Which branch becomes `main`: v3 or v4?
 6. Where to keep the raw data (local only, a bucket, or a release file) and whether to publish the trimmed parquet.
 7. Is Stakewiz attribution needed beyond a credit line? Its API doesn't state terms.
+8. **Problem epochs:** mostly decided (#29). Still open: whether to report the errors to Trillium so they restate them.
+9. ~~Which credit field efficiency uses~~ **Settled (#31):** `epoch_credits`.
 
 ---
 
 ## 13. Working across Claude Code and Cursor
 
 - **Environment:** `.venv` is Python 3.12. Run `source .venv/bin/activate`, or point Cursor's interpreter at `.venv/bin/python`.
-- **Run and test:** `python -m src.pipeline` (prototype), then `pytest`. After editing `build.py`, run `--refresh build`. After editing analysis code or config, run `--refresh analysis`.
+- **Install:** `pip install -r requirements.lock` (pinned) or `requirements.txt` (unpinned).
+- **Run and test:** `python -m src.fetch` once (network, ~7 minutes), then `python -m src.pipeline` (offline; stages re-run on their own when inputs or code change), then `pytest`. The prototype runs as `python -m src.prototype.pipeline`.
 - **Shared files:** both tools work on the same files on disk. Claude Code sees Cursor's edits when it next reads a file. This file and `docs/` are the shared record, so update them when decisions change.
 - **Git:** commit from either tool, but only from this `v3/` folder. `../v2/` is a separate clone on `v2`.
 - **Memory:** Claude Code also keeps project memory (scope, decisions) outside the repo. The repo docs are authoritative.
