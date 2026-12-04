@@ -1,12 +1,13 @@
 # Learning Validator Archetypes from On-Chain Solana Data — v2
 
-> **This is the `v2` branch, an archived version.** The project has three versions, each on its own branch:
+> **This is the `v2` branch, an archived version.** Each version of the project has its own branch. The current version, v3, is also on [`main`](https://github.com/zaif-c/solana-validator-analytics/tree/main):
 >
 > | Branch | Version |
 > |---|---|
 > | [`v1`](https://github.com/zaif-c/solana-validator-analytics/tree/v1) | The original PSTAT 135 course project: a single Colab notebook run on GCP, plus the final paper. |
 > | **`v2`** (this branch) | v1 ported to a local, staged, re-runnable pipeline, with a corrected data-cleaning method. The results differ from v1, and this branch has no paper. |
-> | [`v3`](https://github.com/zaif-c/solana-validator-analytics/tree/v3) | A rebuild from scratch on a new data source. This is the current version and will become `main`. |
+> | [`v3`](https://github.com/zaif-c/solana-validator-analytics/tree/v3) (also [`main`](https://github.com/zaif-c/solana-validator-analytics/tree/main)) | A frozen history of Solana validators **before Votor** (epochs 703–1063), analyzed as the pool of candidate relays for Alpenglow's Rotor. **The current version.** |
+> | `v4` (planned) | The Votor era (epoch 1064 onward): live data collection with the analysis re-run each time. |
 
 This project clusters Solana validators into behavioral archetypes using public vote-account data. It started as a UCSB PSTAT 135 course project and now continues as a FinTech Labs research thread.
 
