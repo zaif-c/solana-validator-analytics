@@ -277,21 +277,21 @@ The user also asked to "lock in our understanding before making any changes" and
 - **Flag problems in the data**; don't silently fix or drop them.
 - **Legal and licensing care:** credit sources as required.
 - **Works across Claude Code and Cursor.** The repo docs are the shared record. Cursor reviews and runs things.
-- **Commits and pushes only when asked.** Nothing in v3 is committed or pushed yet as of 2026-12-03.
+- **Commits and pushes only when asked.** v3 was first pushed on 2026-12-03, when deliverable 1 was done.
 - **Version-branch plan:**
   - v1, v2, v3 and v4 each get their own branch and README.
-  - The newest version eventually becomes `main` (force-push; confirm first).
-  - Which of v3 or v4 becomes `main` is undecided.
+  - `main` points to the latest v3 commit (#35); whether v4 takes it over later is open.
 
 ---
 
 ## 6. Still open (as of 2026-12-03)
 
+The live list is CONTEXT.md §11–§12. As of the first push:
 1. **Tier cutoffs:** decide after looking at the distributions.
 2. **Minimum history N** a node needs to be scored. Also whether to weight recent epochs within 703–1063, or use a plain median.
-3. **Where Trillium's geolocation comes from**, and how often it's refreshed.
+3. **The location glitch** (913–916, 1018): correct or keep, before tiers (#34).
 4. **Where the raw data lives** (local, a bucket, or a release file), and whether to publish the trimmed parquet.
 5. **Stakewiz terms:** only relevant if `sw_*` fields appear anywhere. They aren't v3 features.
-6. **Which branch becomes `main`.**
-7. **The prototype code in `src/`:** move it to `src/prototype/` or set it aside for v4 when the v3 stages are built.
-8. **Built (2026-12-03):** fetch, panel, checks, history. Next: decide how to handle the problem epochs (CONTEXT.md §12 question 8), then review the distributions for tiers.
+6. **Whether v4 later takes over `main`** (#35).
+
+Settled since this list was first written: geolocation source (ip-api, CONTEXT.md §12), the prototype's location (`prototype/`, #33), problem-epoch handling (#29, #31), deliverable 1 (#34).
