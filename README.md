@@ -1,12 +1,13 @@
 # Learning Validator Archetypes from On-Chain Solana Data — v1
 
-> **This is the `v1` branch, an archived version.** The project has three versions, each on its own branch:
+> **This is the `v1` branch, an archived version.** Each version of the project has its own branch. The current version, v3, is also on [`main`](https://github.com/zaif-c/solana-validator-analytics/tree/main):
 >
 > | Branch | Version |
 > |---|---|
 > | **`v1`** (this branch) | The original PSTAT 135 course project (UCSB): a single Colab notebook run on GCP, plus the final paper. |
 > | [`v2`](https://github.com/zaif-c/solana-validator-analytics/tree/v2) | v1 ported to a local, staged, re-runnable pipeline, with a corrected data-cleaning method. |
-> | [`v3`](https://github.com/zaif-c/solana-validator-analytics/tree/v3) | A rebuild from scratch on a new data source. This is the current version and will become `main`. |
+> | [`v3`](https://github.com/zaif-c/solana-validator-analytics/tree/v3) (also [`main`](https://github.com/zaif-c/solana-validator-analytics/tree/main)) | A frozen history of Solana validators **before Votor** (epochs 703–1063), analyzed as the pool of candidate relays for Alpenglow's Rotor. **The current version.** |
+> | `v4` (planned) | The Votor era (epoch 1064 onward): live data collection with the analysis re-run each time. |
 
 This project clusters Solana validators into behavioral archetypes. The data is public vote-account data from the BigQuery table `bigquery-public-data.crypto_solana_mainnet_us.Accounts`.
 
