@@ -69,8 +69,8 @@ From epoch 1064:
 - `vote_cost` includes the Validator Admission Ticket (VAT), 0.8 SOL per epoch.
 - New `votor_*` fields come from the vote metrics each staked validator reports about the votes it received from its peers. These are v4 material.
 
-**v3 window: epochs 703–1063 inclusive** (decided 2026-12-03).
-- **End:** epoch 1064 is excluded entirely, because it is mixed and its TowerBFT part is tiny. It is v4's first epoch.
+**v3 window: epochs 703–1023 inclusive** (decided 2026-12-03, end moved from 1063 to 1023 on 2026-12-04).
+- **End:** `voted_slots` changes meaning at epoch 1024 (see "Problem epochs" below), so v3 stops at 1023 and every field means the same thing throughout. Epochs 1024–1063 are TowerBFT but left out. Epoch 1064 is mixed and its TowerBFT part is tiny; it is v4's first epoch.
 - **Start:** epoch 703 is when TVC activated, the first epoch where `avg_credit_per_voted_slot` measures vote timeliness. **All of v3 uses one window and one fixed feature set**, so fields that start after 703 are not used in v3 (see §3).
 
 ---
@@ -79,7 +79,7 @@ From epoch 1064:
 
 **Coverage below was checked on 2026-12-03.** We sampled 12 epochs (552, 600, 650, 700, 750, 800, 850, 900, 950, 1000, 1040, 1063), then bisected to find the **exact first epoch** of each field that starts late: the first epoch where more than half of rows have a value. Fields marked 552 are present from Trillium's first epoch. The v3 checks stage will recompute this over all epochs.
 
-**Fields v3 uses** (window 703–1063, one fixed feature set):
+**Fields v3 uses** (window 703–1023, one fixed feature set):
 - `voted_slots`, `skip_rate` / `leader_slots` / `blocks_produced`, `avg_credit_per_voted_slot`, `vote_credits`
 - `activated_stake` (baseline and group shares)
 - `country`, `metro`, `asn` / `asn_org` / `provider`, `client_type`
@@ -207,7 +207,8 @@ About 1.25% of population rows (counting 26.x calendar versions as Firedancer) r
 ### Problem epochs found in the full window (2026-12-03)
 
 How each is handled is in `panel-dictionary.md` ("Analysis-ready vote metrics") and the report's method section. In short:
-- `voted_slots` is wrong network-wide in 869 and 949 (uniform undercount), 950 (zero), 951–962 (non-uniform undercount) and 1024–1037 (slight overcount).
+- `voted_slots` is wrong network-wide in 869 and 949 (uniform undercount), 950 (zero) and 951–962 (non-uniform undercount).
+- **`voted_slots` changes meaning at 1024** (outside the v3 window, which ends at 1023 for this reason). Before 1024 it tracks `votes_cast` (Spearman 0.99 at 1023) and stays near the number of blocks produced. From 1024 it no longer tracks `votes_cast` (−0.15 to 0.19): in 1024–1037, 25–67% of validators report more than 432,000 (up to 432,525), and from 1038, 87–98% report exactly 432,000, although only about 431,500–431,850 blocks were produced. It now counts something other than slots voted on. `avg_credit_per_voted_slot` then reduces to `vote_credits ÷ 432,000`.
 - `vote_credits` is unaffected in all of them.
 - Vote fields are missing for > 1% of stake in 20 epochs in 877–987, with `epoch_credits` present. 987 is missing for 99.99% of stake.
 - `epoch_credits` cut short at 1010 for 84 validators (9.2% of stake): all at efficiency 0.774 while `vote_credits` is normal.

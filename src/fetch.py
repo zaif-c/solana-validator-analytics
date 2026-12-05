@@ -1,6 +1,6 @@
 """Download Trillium's per-epoch history for the v3 window and freeze it on disk.
 
-For each epoch in 703..1063 it fetches `/epoch_data/<e>` and `/validator_rewards/<e>`
+For each epoch in the window (703..1023) it fetches `/epoch_data/<e>` and `/validator_rewards/<e>`
 and saves each response **unchanged** (gzipped) under data/raw/trillium/. A manifest
 (data/manifest/trillium.json, tracked in git) records, per file: URL, ETag,
 Last-Modified, SHA-256 of the response body, size, row count and when it was fetched.

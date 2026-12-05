@@ -1,7 +1,8 @@
 # What makes a good relay (v3 working definition)
 
 Status (2026-12-03):
-- The definition, the window (epochs 703–1063, one fixed feature set) and the percentile approach with its five nuances are **agreed**.
+- The definition and the window (epochs 703–1023, one fixed feature set) are **agreed**.
+- **Being revised (2026-12-04):** the scoring. Phase 2 moves from a percentile per feature to three scores (reliability, timeliness, exposure), each built from a block of features. Sections 3–5 still describe the earlier per-feature approach and will be rewritten with the tiers.
 - Tier cutoffs are **to be decided after looking at the data's distributions**.
 - The minimum-history N is open.
 
@@ -11,7 +12,7 @@ Status (2026-12-03):
 
 v3 ranks validators as candidate relays for Alpenglow's **Rotor**. In Rotor, the leader splits each block into erasure-coded slices (shreds) and sends each one to a **relay**. The relay forwards it to every other node. Relays are sampled with probability proportional to stake, and the erasure coding lets nodes rebuild the block as long as enough relays deliver.
 
-Rotor isn't live, so no relay performance has ever been measured, and **there is no ground truth for "good relay"**. v3 therefore builds the ranking from *evidence before Votor* (epochs 703–1063) and is explicit that it is a proxy.
+Rotor isn't live, so no relay performance has ever been measured, and **there is no ground truth for "good relay"**. v3 therefore builds the ranking from *evidence before Votor* (epochs 703–1023) and is explicit that it is a proxy.
 
 Why behavior before Votor is a reasonable proxy:
 - Turbine, the propagation layer Rotor replaces, also sent shreds through relays sampled by stake.
@@ -30,9 +31,9 @@ The assumption still has to be tested: v4 can check whether tiers from before Vo
 
 ---
 
-## 3. Dimensions and the fixed v3 feature set (epochs 703–1063)
+## 3. Dimensions and the fixed v3 feature set (epochs 703–1023)
 
-**One window, one fixed feature set** (decided 2026-12-03). Every feature below exists and means the same thing across all of epochs 703–1063, and both the descriptive history and the tiers use exactly this set. Features that only start later are left out instead of being used over shorter windows.
+**One window, one fixed feature set** (decided 2026-12-03). Every feature below exists and means the same thing across all of epochs 703–1023, and both the descriptive history and the tiers use exactly this set. Features that only start later are left out instead of being used over shorter windows.
 
 | Dimension | What it means for a relay | v3 feature(s) | How it's scored | Caveats |
 |---|---|---|---|---|
@@ -75,7 +76,7 @@ Nodes that fail are reported as "ineligible" with a reason. They don't get a low
 **Approach (agreed 2026-12-03):** give each node a percentile score (0–100) for each dimension, then derive tiers from the percentiles. The cutoffs, for example top ≥ 80 / middle 20–80 / bottom < 20, will be chosen **after looking at how the data is distributed**.
 
 **Why percentiles:**
-- **They make the eras comparable.** Ranking nodes *within each epoch*, then combining epochs, removes the definition and scale changes we know about: TVC at 703, the slot target at 1020/1024/1037, vote latency at 1038, slot-duration attribution at 1005. A raw latency of 1.2 slots means different things in different eras; "better than 85% of validators that epoch" doesn't.
+- **They make the eras comparable.** Ranking nodes *within each epoch*, then combining epochs, removes the definition and scale changes we know about: TVC at 703, the slot target at 1020, slot-duration attribution at 1005. A raw latency of 1.2 slots means different things in different eras; "better than 85% of validators that epoch" doesn't.
 - **Metrics in different units become comparable.** Skip-rate percent, latency in slots and credits per slot all map onto 0–100.
 - **They're robust to outliers,** the problem we hit with z-scores in the prototype clustering.
 - **They lead naturally to a composite score later:** a weighted combination of the per-dimension percentiles, which is the v4+ direction.
@@ -96,9 +97,9 @@ Nodes that fail are reported as "ineligible" with a reason. They don't get a low
    - Consistency: the **spread** of those percentiles (interquartile range, or the share of epochs below the 20th percentile).
    - Recency: a recency-weighted version is an option, matching Trillium's own advice for current performance.
 5. **The population keeps changing.**
-   - The problem: within the v3 window the validator set shrinks from 1,337 (epoch 703) to 658 (epoch 1063), mostly in Apr–Dec 2025, and the ones that left were mostly small. The 50th percentile in late 2024 is therefore a weaker bar than in 2026.
+   - The problem: within the v3 window the validator set shrinks from 1,337 (epoch 703) to 681 (epoch 1023), mostly in Apr–Dec 2025, and the ones that left were mostly small. The 50th percentile in late 2024 is therefore a weaker bar than in 2026.
    - Why it's acceptable: percentiles describe *relative* standing, which is right for picking relays from the current pool.
-   - What we'll do: state the change, and also report results restricted to nodes still present at 1063.
+   - What we'll do: state the change, and also report results restricted to nodes still present at 1023.
 6. **Equal- vs stake-weighted percentiles.** By default each node counts once (where it ranks among *validators*). A stake-weighted percentile (the share of *stake* it beats) answers a different question: where it ranks among *relay picks*. Report both where it matters.
 7. **Independence works differently.** It's the inverse percentile of the stake share of the node's group. Two nodes in the same ASN get the same score, which is by design.
 8. **Missing data.** If a metric doesn't exist in an epoch (for example a node with no leader slots in an epoch has no skip-rate data for it), that epoch is left out of that metric's score, not counted as 0. The epoch range behind each score is reported.

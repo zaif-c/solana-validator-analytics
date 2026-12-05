@@ -1,7 +1,7 @@
 """Paths, data sources and analysis constants for v3.
 
 v3 analyzes a frozen history of validator behavior before Votor: Trillium's
-per-validator, per-epoch data for epochs 703-1063. Only `src.fetch` touches the
+per-validator, per-epoch data for epochs 703-1023. Only `src.fetch` touches the
 network; every other stage reads files on disk.
 
 Column and data definitions are in docs/. "Decision #N" comments refer to the project's internal decision log.
@@ -15,7 +15,9 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # --- Window ------------------------------------------------------------------
 EPOCH_FIRST = 703   # TVC activation: first epoch where every v3 feature exists (decision #21)
-EPOCH_LAST = 1063   # last epoch before Votor (1064 is mixed TowerBFT/Votor; decision #3)
+# Last epoch before Trillium's voted_slots changes meaning at 1024 (decision #41). Votor starts at 1064
+# (decision #3); 1024-1063 are left out so every field means the same thing in every epoch.
+EPOCH_LAST = 1023
 EPOCHS = range(EPOCH_FIRST, EPOCH_LAST + 1)
 
 # --- Trillium API ------------------------------------------------------------
@@ -38,7 +40,7 @@ TVC_MAX_CREDITS_PER_SLOT = 16
 MAX_VOTE_CREDITS = SLOTS_PER_EPOCH * TVC_MAX_CREDITS_PER_SLOT   # 6,912,000
 
 # Slot-time target by epoch (basis changes inside the window). (first_epoch, ms)
-SLOT_TARGET_MS = [(EPOCH_FIRST, 400), (1020, 350), (1024, 300), (1037, 250)]
+SLOT_TARGET_MS = [(EPOCH_FIRST, 400), (1020, 350)]   # later: 300 ms at 1024, 250 ms at 1037
 
 
 def slot_target_ms(epoch: int) -> int:
@@ -66,8 +68,7 @@ RESCALE_VOTED_SLOTS_EPOCHS = (869, 949)
 # voted_slots unusable (0 for everyone; uneven undercount; most vote data missing):
 # participation and credits per voted slot dropped. Efficiency (on-chain epoch_credits) stays.
 DROP_VOTED_SLOTS_EPOCHS = (889, *range(950, 963), 987)
-# Values just past the ceiling are rounding (840, 891, 919) or a tiny overcount (1024-1037):
-# set to the ceiling. Values past these tolerances are impossible and dropped.
+# Values just past the ceiling are rounding (840, 891, 919): set to the ceiling. Values past these tolerances are impossible and dropped.
 CPVS_TOLERANCE = 16.01
 PARTICIPATION_TOLERANCE = 1.002
 # epoch_credits far below vote_credits for the same row means epoch_credits was cut short

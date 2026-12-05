@@ -280,7 +280,7 @@ def test_fetch_validation_and_order(tmp_path, monkeypatch):
     with pytest.raises(fetch.BadResponse, match="not JSON"):
         fetch.validate("validator_rewards", 703, b"<html>")
     order = fetch.fetch_order(list(config.EPOCHS))
-    assert sorted(order) == list(config.EPOCHS) and order[:2] == [703, 1063]
+    assert sorted(order) == list(config.EPOCHS) and order[:2] == [config.EPOCH_FIRST, config.EPOCH_LAST]
     p = config.raw_path("validator_rewards", 703)
     fetch.write_atomic(p, good)
     import hashlib

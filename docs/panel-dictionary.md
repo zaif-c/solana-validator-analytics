@@ -16,7 +16,7 @@ General rules:
 
 | Column | Type | Source / derivation | Notes |
 |---|---|---|---|
-| `epoch` | int | `epoch` | 703–1063 |
+| `epoch` | int | `epoch` | 703–1023 |
 | `start_time` | datetime (UTC) | `/epoch_data` `min_block_time_calendar` | First block time of the epoch. Used for date axes. |
 | `node_id` | str | Derived | The node's earliest-seen vote account (ties broken by pubkey). Identities and vote accounts that ever appear on the same row are linked; a null identity never links anything. Multi-key nodes are listed in `checks/node_links.csv`. |
 | `identity` | str | `identity_pubkey` | Null for 23 rows (1-SOL vote accounts), flagged |
@@ -95,7 +95,7 @@ A row whose participation or credits per voted slot is dropped as impossible los
 | Column | Type | Source / derivation | Notes |
 |---|---|---|---|
 | `slots_in_epoch` | int | `/epoch_data` end slot − start slot + 1 | 432,000 in every epoch (checked) |
-| `slot_target_ms` | int | `config.SLOT_TARGET_MS` | 400 through 1019, 350 for 1020–1023, 300 for 1024–1036, 250 from 1037 |
+| `slot_target_ms` | int | `config.SLOT_TARGET_MS` | 400 through 1019, 350 for 1020–1023 (the window ends at 1023) |
 
 ### Row flags (`bool`; they never change values)
 

@@ -1,4 +1,4 @@
-"""Descriptive history before Votor (epochs 703-1063): population-level numbers per epoch.
+"""Descriptive history before Votor (epochs 703-1023): population-level numbers per epoch.
 
 Reads the panel and the checks, and writes:
 
@@ -83,7 +83,7 @@ def style(ax, ylabel: str = "") -> None:
 def epoch_axis(ax, ep: pd.DataFrame) -> None:
     """Secondary x labels: epoch numbers at the top (same axis, so not a dual scale)."""
     top = ax.secondary_xaxis("top", functions=(lambda x: x, lambda x: x))
-    marks = [e for e in (703, 800, 900, 1000, 1063) if e in set(ep["epoch"])]
+    marks = [e for e in (703, 800, 900, config.EPOCH_LAST) if e in set(ep["epoch"])]
     pos = [mdates.date2num(ep.set_index("epoch").loc[e, "start_time"]) for e in marks]
     top.set_xticks(pos, [f"epoch {e}" for e in marks])
     top.tick_params(colors=TEXT2, labelsize=8, length=0)
@@ -184,7 +184,7 @@ def plot_validator_set(t: pd.DataFrame, ep, fd) -> None:
     style(ax, "validators")
     ax.legend(frameon=False, fontsize=8.5, loc="upper right")
     finish(fig, ax, "The validator set shrank by half before Votor",
-           f"Validators per epoch, {t['n_population'].iloc[0]:,} at epoch 703 → {t['n_population'].iloc[-1]:,} at epoch 1063",
+           f"Validators per epoch, {t['n_population'].iloc[0]:,} at epoch 703 → {t['n_population'].iloc[-1]:,} at epoch {config.EPOCH_LAST}",
            fd / "01_validator_count.png", ep)
 
     fig, ax = new_fig()
@@ -199,8 +199,8 @@ def plot_validator_set(t: pd.DataFrame, ep, fd) -> None:
            fd / "02_turnover.png", ep)
 
     fig, ax = new_fig()
-    line(ax, x, 100 * t["share_of_end_set_present"], SERIES[0], "Share of the epoch-1063 set already present")
-    line(ax, x, 100 * t["share_still_present_at_end"], SERIES[1], "Share of this epoch's set still present at 1063")
+    line(ax, x, 100 * t["share_of_end_set_present"], SERIES[0], f"Share of the epoch-{config.EPOCH_LAST} set already present")
+    line(ax, x, 100 * t["share_still_present_at_end"], SERIES[1], f"Share of this epoch's set still present at {config.EPOCH_LAST}")
     ax.set_ylim(0, 105)
     style(ax, "%")
     ax.legend(frameon=False, fontsize=8.5, loc="lower right")

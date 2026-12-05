@@ -2,21 +2,21 @@
 
 How Solana's validator set looked **before Votor**, read as the pool that Alpenglow's **Rotor** draws block-propagation relays from.
 
-Rotor picks relays with probability proportional to stake, so **a group's share of stake is its expected share of relay picks**. Stake concentrated in one country, network or client is therefore shared failure risk. This project measures that concentration, and validator reliability, across the 361 epochs before Votor: **epoch 703 (26 Nov 2024) to epoch 1063 (20 Oct 2026)**.
+Rotor picks relays with probability proportional to stake, so **a group's share of stake is its expected share of relay picks**. Stake concentrated in one country, network or client is therefore shared failure risk. This project measures that concentration, and validator reliability, across 321 epochs before Votor: **epoch 703 (26 Nov 2024) to epoch 1023 (26 Aug 2026)**.
 
 **Read the results:** [**Solana validators before Votor: a descriptive history**](reports/v3-descriptive-history.md)
 
-![Stake by metro, epochs 703–1063](reports/figures/07_stake_by_metro.png)
+![Stake by metro, epochs 703–1023](reports/figures/07_stake_by_metro.png)
 
 ## Key findings
 
-- **The validator set halved,** from 1,337 to 659 validators with leader slots. New validators almost stopped arriving.
+- **The validator set halved,** from 1,337 to 681 validators with leader slots. New validators almost stopped arriving.
 - **Concentration among the largest validators didn't move:** 18 validators hold a third of stake at both ends of the window.
 - **Stake gathered in fewer places:**
-  - Germany holds 32.6% of stake and Frankfurt 29.8%;
-  - Germany and the Netherlands together hold 55%;
-  - one network, TeraSwitch, holds 27.3%.
-- **Client diversity rose and fell back:** Firedancer-family clients peaked at 29% of stake in November 2025 and are about 12% now.
+  - Germany holds 29.0% of stake and Frankfurt 27.5%;
+  - Germany and the Netherlands together hold 50%;
+  - one network, TeraSwitch, holds 25.7%, and held more than a third in parts of 2026.
+- **Client diversity rose and fell back:** Firedancer-family clients peaked at 29% of stake in November 2025 and were at 13.6% by the end of the window.
 - **Reliability is bunched near the maximum,** and stake is barely related to it.
 - **What this means for relays:** independence from shared failures is the strongest case for picking relays on more than stake.
 
@@ -33,9 +33,9 @@ Each version has its own branch:
 
 ## Scope
 
-- **Data:** one row per validator per epoch from [Trillium](https://trillium.so)'s public API, frozen for epochs 703–1063.
+- **Data:** one row per validator per epoch from [Trillium](https://trillium.so)'s public API, frozen for epochs 703–1023.
   - 703 is when timely vote credits (TVC) began, so every measure means the same thing across the window.
-  - 1063 is the last epoch before Votor.
+  - 1023 is the last epoch before Trillium's voted-slots count changes meaning (at 1024 it starts counting every slot in the epoch, not the slots a validator voted on). Votor itself starts at 1064; v4 covers that era.
 - **Population:** validators with at least one leader slot in the epoch. These hold all but about 0.025% of stake.
 - **Unit:** the validator node, followed across epochs even when it changes keys.
 - **Deliverables:**
@@ -62,8 +62,8 @@ Each version has its own branch:
   - Where a correction is supported, the corrected value is kept next to the original, with a note of what was done.
   - Otherwise the value is dropped from that metric.
   - Details: [`docs/trillium-data-reference.md`](docs/trillium-data-reference.md) and the report's method section.
-- **The slot time drops** from 400 ms to 250 ms over epochs 1020–1037, so metrics are compared within each epoch first.
-- **The raw history is 3.1 GB of JSON** (373 MB gzipped). It's downloaded by the pipeline, not stored in git.
+- **The slot time drops** from 400 ms to 350 ms at epoch 1020, so metrics are compared within each epoch first.
+- **The raw history is 2.8 GB of JSON** (330 MB gzipped). It's downloaded by the pipeline, not stored in git.
 
 ## Running it
 
@@ -71,7 +71,7 @@ Each version has its own branch:
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.lock            # pinned versions (or requirements.txt)
 
-python -m src.fetch                         # download epochs 703-1063 from Trillium (~7 min, ~373 MB)
+python -m src.fetch                         # download epochs 703-1023 from Trillium (~6 min, ~330 MB)
 python -m src.fetch --verify                # re-hash saved files against the manifest
 python -m src.pipeline                      # panel -> checks -> history (offline, < 1 min)
 pytest                                      # tests on synthetic data, no network
