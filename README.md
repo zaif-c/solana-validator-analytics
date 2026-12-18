@@ -40,7 +40,8 @@ Each version has its own branch:
 - **Unit:** the validator node, followed across epochs even when it changes keys.
 - **Deliverables:**
   1. **Descriptive history:** how the validator set, its stake concentration (by country, metro, network and client) and its reliability changed. **Done:** [the report](reports/v3-descriptive-history.md).
-  2. **Relay tiers:** a tier for each validator on each quality of a good relay (availability, timeliness, consistency, independence), always compared against plain stake-proportional picking. **In progress.**
+  2. **Relay tiers:** two scores for each validator (reliability and timeliness), each cut into High / Middle / Low tiers, plus a flag for how large a shared-failure group (metro or network) it sits in. Always compared against plain stake-proportional picking. **In progress:** scores and tiers are built ([how they're defined](docs/good-relay-definition.md)); the comparison with stake and the report are next.
+  3. **Validator types:** clustering validators on the same features, to describe kinds of validators rather than rank them. **Planned.**
 - **The underlying question:** stake weighting is a security property, not only a fairness rule. Any non-stake signal used to pick relays can be gamed, or can pull relays into a few hubs. How much does picking on more than stake gain, for the security and decentralization it gives up?
 
 ## What's in this repository
@@ -50,8 +51,8 @@ Each version has its own branch:
 | [`reports/`](reports/) | The report and its 15 figures |
 | [`docs/panel-dictionary.md`](docs/panel-dictionary.md) | Every column of the analysis table: source, derivation, units, what a blank means |
 | [`docs/trillium-data-reference.md`](docs/trillium-data-reference.md) | The source data: fields, which epochs have which fields, known data problems, license |
-| [`docs/good-relay-definition.md`](docs/good-relay-definition.md) | What makes a good relay and how each quality is measured |
-| [`src/`](src/) | The pipeline, one module per stage: `fetch` → `panel` → `checks` → `history`. `pipeline` runs them in order; `config` holds every setting. |
+| [`docs/good-relay-definition.md`](docs/good-relay-definition.md) | What makes a good relay, the scores, tiers and exposure flag, and first results |
+| [`src/`](src/) | The pipeline, one module per stage: `fetch` → `panel` → `checks` → `history` → `features` → `tiers` (relay scores, in progress). `pipeline` runs them in order; `config` holds every setting. |
 | [`tests/`](tests/) | Tests on synthetic data that reproduce the source's known problems |
 | [`data/manifest/`](data/manifest/) | Pins the exact version of the data analyzed (checksums and upstream ETags) |
 
@@ -73,11 +74,11 @@ pip install -r requirements.lock            # pinned versions (or requirements.t
 
 python -m src.fetch                         # download epochs 703-1023 from Trillium (~6 min, ~330 MB)
 python -m src.fetch --verify                # re-hash saved files against the manifest
-python -m src.pipeline                      # panel -> checks -> history (offline, < 1 min)
+python -m src.pipeline                      # panel -> checks -> history -> features -> tiers (offline, ~1 min)
 pytest                                      # tests on synthetic data, no network
 ```
 
-The figures are written to `reports/figures/`. The tables are written to `data/processed/`: the analysis table, the data checks, and every number behind each figure in `history/tables/`.
+The figures are written to `reports/figures/`. The tables are written to `data/processed/`: the analysis table, the data checks, every number behind each figure in `history/tables/`, and the relay features, scores and tiers in `tiers/`.
 
 ## Credits and license
 

@@ -132,3 +132,52 @@ One row per epoch from `/epoch_data`: `epoch`, `start_time`, `end_time`, `epoch_
 | `epoch_checks.csv` | Per epoch: counts, reconciliation with `/epoch_data`, range violations, rescaled/capped/dropped/missing counts per vote metric, stake share without a usable value, unknown-group stake shares, medians |
 | `epoch_flags.csv` | One row per (epoch, flag) with the reason |
 | `checks.json` | Summary, thresholds used, hard-stop results |
+
+## Relay features and scores (`tiers/`)
+
+Written by the `features` and `tiers` stages (`python -m src.features`, `python -m src.tiers`, or the pipeline). How the scores are built and why: `good-relay-definition.md`.
+
+### `tiers/features.parquet`
+
+One row per node that was in the population in any epoch of the window (1,980), indexed by `node_id`. Performance features are measured against each epoch's network median or rate before epochs are combined. "Lower is better" for every feature.
+
+| Column | Definition |
+|---|---|
+| `n_epochs`, `first_epoch`, `last_epoch` | Epochs in the population, and the first and last |
+| `n_loss_epochs` | Epochs with a usable `vote_credit_efficiency` |
+| `typical_loss` | Median over epochs of (1 − efficiency) ÷ the epoch's median loss. **Context only, not scored.** Null with fewer than 30 usable epochs. |
+| `incident_rate`, `n_incidents` | Share and count of usable epochs with loss > 3× the epoch median **and** > 0.2%. Null with fewer than 30 usable epochs. |
+| `n_lateness_epochs`, `lateness` | Usable epochs, and the median over them of (1 − credits per voted slot ÷ 16) ÷ the epoch's median. Null with fewer than 30. |
+| `leader_slots`, `skipped_slots` | Totals over the window |
+| `expected_skips` | Sum over epochs of the node's leader slots × that epoch's network skip rate |
+| `skip_rate_pooled` | `skipped_slots ÷ leader_slots` (unadjusted, for reference) |
+| `skip_ratio` | `(skipped_slots + 5) ÷ (expected_skips + 5)`: skips relative to the network rate, pulled toward 1 |
+| `skip_flag` | `skip_ratio` > 3 (a reliability guardrail) |
+| `name`, `stake_sol`, `stake_share`, `client_family`, `client_name` | At epoch 1023 (null for nodes not present then) |
+| `metro`, `country`, `asn`, `asn_label` | The node's **usual** value: the most common one over epochs 1004–1023 (the window's last 20), ties going to the latest. Geolocation changes between epochs even when a node hasn't moved, so a single epoch's label is unreliable. |
+| `location`, `location_level` | The usual metro, or the usual country when the metro is unknown; which one was used |
+| `location_share`, `network_share`, `country_share` | The size of the node's group: the median over 1004–1023 of the stake share of its usual location, network (ASN) and country, each node counted in its usual group. Unknown values never form a group. |
+| `location_share_min`, `_max`, `network_share_min`, `_max` | The range of that share over those epochs |
+| `location_share_reported_p25`, `_p75`, `network_share_reported_p25`, `_p75` | Quartiles over those epochs of the group's share as reported (each epoch's own labels): how much label noise moves it |
+| `in_final_pool` | In the population at epoch 1023 |
+| `eligible`, `eligibility` | In the final pool with ≥ 30 epochs; otherwise the reason |
+
+### `tiers/scores.parquet`
+
+The eligible nodes (670): every column of `features.parquet`, plus:
+
+| Column | Definition |
+|---|---|
+| `z_<feature>` | The feature's normal score among eligible nodes (rank → standard normal quantile; ties share a rank), oriented so higher is better |
+| `<score>_score` | `reliability` (incident rate, skip ratio), `timeliness` (lateness): the average of the block's `z_` columns. Null if any is missing. |
+| `<score>_pct` | Percentile of the score among eligible nodes (0–1) |
+| `<score>_missing` | Features missing for this node, if any |
+| `reliability_tier`, `timeliness_tier` | High (top 20% of the score), Low (bottom 20%), Middle |
+| `reliability_guardrail` | Why a node was put in Low reliability regardless of percentile: incidents in > 10% of epochs, and/or skips > 3× expected. Empty if none. |
+| `exposure` | A flag for the size of the node's largest shared-failure group (not a score): **large** if `location_share` or `network_share` is ≥ 20%, **small** if both are < 5%, else **medium**. Null if either group is unknown. |
+| `exposure_share`, `exposure_group` | The larger of the two shares, and the group it belongs to (e.g. "Frankfurt (metro)") |
+| `exposure_near_line` | The group's share crosses 5% or 20% within its range (the min–max with usual labels, widened by the as-reported quartiles), so the flag could go either way |
+
+### `tiers/summary.json`
+
+Settings used; eligibility counts; nodes and stake share per tier and per exposure flag; guardrail counts; the groups holding ≥ 5% of stake with their ranges and near-line marks; median score percentile per exposure flag; block checks (feature correlations, share of the block on its first principal direction, equal-weight vs first-component-weighted score); half-window stability; correlations between scores and with stake; survivorship (scores of nodes that left vs the final pool).

@@ -80,6 +80,39 @@ COUNT_FIELDS = ["leader_slots", "blocks_produced", "voted_slots", "vote_credits"
 # Trillium: ~510 unconfirmed activated_stake rows in 552-851, not identified.
 STAKE_CORRECTION_PERIOD = (EPOCH_FIRST, 851)
 
+# --- Relay features and scores (phase 2; decisions #37-#45) -------------------------
+TIER_MIN_EPOCHS = 30          # a node needs >= 30 epochs in the window (and >= 30 usable ones per feature)
+INCIDENT_MULTIPLE = 3.0       # incident: credit loss > 3x the epoch's median loss ...
+INCIDENT_MIN_LOSS = 0.002     # ... and > 0.2% of the maximum credits (~6 min of voting at 400 ms)
+# Skip rate is epoch-relative: skipped slots / the slots the node would skip at its epochs'
+# network rate (observed / expected), pulled toward 1 by this many pseudo expected skips,
+# so nodes with few leader slots aren't ranked on luck.
+SKIP_PRIOR_EXPECTED = 5.0
+SKIP_FLAG_RATIO = 3.0         # guardrail: adjusted skip ratio above this is flagged (provisional)
+# Each score is the equal-weight average of its block's features (rank -> normal score,
+# oriented so higher = better). Every feature listed is "lower is better".
+# typical_loss is computed and reported but not scored (decision #43): it mostly separates
+# client builds by a few seconds of voting per epoch.
+BLOCKS = {
+    "reliability": ["incident_rate", "skip_ratio"],
+    "timeliness": ["lateness"],
+}
+# Exposure is not a score (decision #45): it belongs to the node's groups, not the node.
+# Each node gets its usual metro (country if missing) and network: the most common label
+# over the window's last EXPOSURE_EPOCHS epochs (geolocation flaps between epochs). A
+# group's size is the median of its stake share over those epochs, each node counted in
+# its usual group.
+EXPOSURE_EPOCHS = 20
+# Tiers (decision #43). Reliability and timeliness: by score percentile among eligible
+# nodes, top 20% High, bottom 20% Low. Guardrails force Low reliability. Exposure flag
+# (decision #45): fixed lines on the larger of the node's two group sizes.
+TIER_PCT_CUTOFFS = (0.20, 0.80)
+INCIDENT_GUARDRAIL = 0.10     # incident in > 10% of a node's epochs -> Low reliability
+# both < 5% -> small; either >= 20% -> large. 20% is Alpenglow's crash budget (it tolerates
+# 20% adversarial stake plus another 20% non-responsive): one group's outage uses all of it.
+EXPOSURE_LINES = (0.05, 0.20)
+EXPOSURE_FLAGS = ("small", "medium", "large")
+
 # --- Validation thresholds (decision #27). They raise flags or stop; they never change data.
 MISSING_STAKE_FLAG = 0.01          # (a) flag epoch if > 1% of population stake lacks a metric
 UNMAPPED_CLIENT_STAKE_STOP = 0.005 # (b) stop if > 0.5% of stake runs an unmapped client name
@@ -167,6 +200,14 @@ def checks_dir() -> Path:
 
 def history_dir() -> Path:
     return processed_dir() / "history"
+
+
+def features_path() -> Path:
+    return processed_dir() / "tiers" / "features.parquet"
+
+
+def tiers_dir() -> Path:
+    return processed_dir() / "tiers"
 
 
 def reports_dir() -> Path:

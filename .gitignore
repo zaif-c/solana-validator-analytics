@@ -15,3 +15,5 @@ data/raw/
 CONTEXT.md
 docs/decisions.md
 docs/v3-design-history.md
+# Private meeting briefings (not for the public repo)
+briefing/
