@@ -30,7 +30,7 @@ DEPENDS = {
     "features": ["features.py", "config.py"],
     "tiers": ["tiers.py", "features.py", "config.py"],
     "tier_figures": ["tier_figures.py", "tiers.py", "features.py", "config.py"],
-    "compare": ["compare.py", "compare_figures.py", "tier_figures.py", "tiers.py", "features.py", "config.py"],
+    "compare": ["compare.py", "compare_figures.py", "rotor.py", "tier_figures.py", "tiers.py", "features.py", "config.py"],
 }
 
 

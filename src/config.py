@@ -119,6 +119,13 @@ COMPARE_TEST = 20                  # ...and score it on the next 20 epochs; wind
 COMPARE_CAP = 0.20                 # proposed cap on any metro's and any network's share of picks
 COMPARE_CAP_SENSITIVITY = (0.10, 0.20)
 COMPARE_LOW_CUTOFFS = (0.10, 0.20, 0.30)   # "Low reliability" = bottom share of the score (plus guardrails)
+COMPARE_SLOW_CUTOFFS = (0.10, 0.20, 0.30)  # "Low timeliness" = bottom share of the timeliness score (#55)
+COMPARE_LATE_GUARDS = (1.5, 2.0, 3.0)      # lateness guardrail: exclude lateness above this × typical (#55)
+COMPARE_TILT_BASE = 0.5                    # timeliness tilt: weight = stake × (base + timeliness percentile)
+ROTOR_SLICES_PER_BLOCK = 64                # white paper Figure 20 assumes 64 slices per block
+ROTOR_CRASH_LEVELS = (0.20, 0.30, 0.40)    # random crashed stake, as in the white paper's Figure 20
+ROTOR_FAILED_SETS = 400                    # random failed sets per scenario (exact PS-P model)
+ROTOR_PARTITIONS = 25                      # random partitions per failed set
 STAKE_BANDS_SOL = (0, 50_000, 200_000, 1_000_000, float("inf"))
 STAKE_BAND_LABELS = ("< 50k", "50k–200k", "200k–1M", "> 1M")
 # Rotor (Alpenglow white paper v1.1, Table 10 and Definition 6): 64 relays per slice, any 32 shreds

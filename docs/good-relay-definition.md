@@ -152,42 +152,81 @@ Groups with at least 5% of stake (median share over 1004–1023, usual labels):
 - Stake is **not** a scoring input. Rotor already weights by stake, so we're looking for what goes beyond stake.
 - **How the scores relate to stake** (Spearman, eligible nodes): reliability 0.12 (very weak), timeliness 0.34 (weak; tier × stake band, Kendall τ: 0.08 and 0.24; figures `t25`, `t26` show each relation as raw score vs stake, tier vs band, and percentile vs percentile). Larger validators vote less late, and the large groups hold 46% of stake. By fixed stake band (< 50k, 50k–200k, 200k–1M, > 1M SOL), Low reliability is 32%, 20%, 23% and 10%; High timeliness is 18%, 10%, 24% and 47%. Below 1M SOL, validators in the large groups are much more timely than others of the same size (figure `c08`).
 
+### Terms used in this section
+
+- **Relay, pick:** in Rotor, the leader sends each piece of a block to a small set of validators (*relays*), which forward it to everyone. A *pick* is one relay slot being filled. A validator's **share of picks** is the share of relay slots it can expect to fill.
+- **Picking rule:** how a validator's chance of being picked is set. Today it is its share of stake. Every rule here starts from stake and changes it.
+- **Slice, Γ = 64, γ = 32:** a block is sent in pieces called slices. Each slice is erasure-coded into 64 shreds, one per relay, and any 32 of them rebuild it, so a slice gets through if at least 32 of its 64 relays work. A **block fails** if any of its slices (64 in the white paper's analysis) does not get through; the slot is then skipped, which costs throughput and latency, not safety.
+- **PS-P (partition sampling):** the white paper's way of drawing the 64 relays. A validator with more than 1/64 of the weight gets that many relay slots outright (its *fixed bins*); the rest of the weight is shuffled, cut into equal *bins*, and one relay is drawn from each bin. Compared with 64 independent draws (*IID sampling*), this keeps the number of relays any group gets close to its expected value, which is what makes Rotor robust.
+- **Crash, outage, failed validators:** a crashed validator does not forward. A *group outage* is every validator in one metro or network crashing at once. The white paper's baseline is *random crashes*: random validators adding up to 20, 30 or 40% of stake.
+- **Adversary:** validators that misbehave on purpose. Alpenglow tolerates an adversary with up to 20% of stake. A **random adversary** is spread over random validators. A **strategic adversary** places its stake where the rule favors it most: it keeps its validators reliable and timely and runs them outside the capped groups, so it gets the most picks per unit of stake.
+- **Premium:** picks per unit of stake above 1. Removing or capping some validators moves their picks to the rest, who get more than their stake's share; that premium is what a strategic adversary collects.
+- **Backtest, out of sample:** a rule is built only from past epochs and scored on later epochs it has not seen.
+- **Sensitivity:** rerunning the comparison with each setting changed (cutoffs, thresholds, cap level) to check the result does not hinge on one arbitrary number.
+- **Picks moved:** how far a rule's picks are from stake weighting: half the sum of the absolute differences in pick shares. 20% moved means a fifth of all picks go to different validators than under stake weighting.
+
 ### The rule we propose
 
-**Pick relays in proportion to stake, but exclude Low-reliability validators and cap every metro and every network at 20% of picks.** The findings point here:
-- Low reliability is the firm end of the score, so reliability is used to exclude, not to rank.
-- Two groups (Frankfurt, TeraSwitch) are above Alpenglow's 20% allowance for offline stake.
-- Stake weighting already leans toward the most timely (largest) validators, and timeliness favors the hubs, so tilting picks toward timeliness would pull relays back into the hubs.
-- Almost no validator is best on everything, so the rule changes stake weighting as little as possible.
+**Pick relays in proportion to stake, but exclude validators with Low reliability and validators whose votes are typically more than twice as late as the typical validator's, and cap every metro and every network at 20% of picks.** The cap is applied to the pick probabilities (renormalized) before PS-P samples.
+
+### What each rule does on its own: pros and cons
+
+Numbers are means over the 12 out-of-sample windows (incidents, lateness, picks moved) or computed on stake at epoch 1023 (adversary, Rotor failure). Stake weighting: 2.61% of picks on a validator with an incident, lateness 1.54×.
+
+| Rule | What it does | Pros | Cons |
+|---|---|---|---|
+| **Stake only** (Rotor today) | Picks in proportion to stake | Rotor's security assumption holds exactly (20% of stake = 20% of picks); nothing to game; more resilient to random crashes than any capped rule (2.7e-4 of blocks fail at 30% crashed) | 12% of picks on Low-reliability validators; Frankfurt and TeraSwitch each get about 27% of picks, so a hub outage on a bad day (plus 10% other failures) loses 15% of blocks |
+| **Minus Low reliability** | Drops the bottom 20% on reliability and anyone past a guardrail (137 validators, 12% of stake) | Biggest quality gain of any single rule (incidents 2.08%, 12/12 windows); Low is the firmest tier (95% stable when epochs are resampled); slightly better against random crashes (2.0e-4) | Raises Frankfurt's share (Low validators sit mostly outside the hubs), so hub risk gets worse (Frankfurt + 10%: 18% of blocks); smaller pool (533 validators); premium 1.14× (strategic adversary 22.7%); tiers drift over time |
+| **Minus Low timeliness** | Drops the bottom 20% on timeliness (134 validators, 10% of stake) | Best lateness of any single rule (1.34×); 12/12 windows; small premium (22.3%) | Always drops a fifth, even modestly late validators (Everstake, 7.8M SOL, at 1.23×); overlaps the reliability exclusion (59 validators Low on both); timeliness tiers drift most (57% same tier recently) |
+| **Lateness guardrail** (minus lateness > 2×) | Drops only validators whose votes are typically more than twice as late as the typical validator's (27 validators, 2.8% of stake) | Cheapest rule tested: 7.6% of picks moved, 12/12 windows on incidents and lateness (2.34%, 1.36×); almost no premium (strategic adversary 20.6%); an absolute line, so it only removes genuinely extreme cases and gives nobody a reason to chase rank | Smaller incident gain than the reliability exclusion; 2× is a convention (1.5× and 3× tested); removes one large late validator (Staking Facilities, 6.6M SOL at 8.1×), and does nothing for concentration |
+| **Timeliness tilt** | Multiplies stake by (0.5 + timeliness percentile) | No one excluded; 12/12 windows; smooth | Most gameable timeliness rule (strategic adversary 25.1%: timely places are cheap to copy); weakest quality gain (2.41%, 1.40×); concentrates picks (effective validators 99 → 85) |
+| **20% cap** | No metro and no network gets more than 20% of picks; the excess goes to everyone else in proportion to stake | The only lever against correlated outages: Frankfurt + 10% other failures goes from 15% to 0.02% of blocks; matches Alpenglow's 20% offline allowance; applied before sampling it keeps PS-P's variance reduction | Alone slightly worse quality (2.64%); premium 1.24× outside the hubs (strategic adversary 24.7%); slightly worse against random crashes (6.4e-4 at 30%); does not see provider-level failures (the worst replayed epochs got worse) |
+| **10% cap** | Same at 10% | Hub outages become negligible | Moves 37–44% of picks; premium 2.1–2.6× (a strategic 20% adversary gets 42–51% of picks and breaks most blocks alone); much worse against random crashes (about 1e-2 at 30%). **Rejected.** |
+| **Equal odds** | Every validator the same chance | A reference point only | Worse on every quality measure; a strategic adversary could get most picks by running many small validators |
+
+### Why these three, in this combination
+
+1. **Reliability exclusion: the main quality gain.** It cuts picks on failing validators by a fifth, it uses the firmest part of the score (Low), and it is a filter rather than a ranking, which is harder to game. But on its own it pushes picks *into* the hubs.
+2. **Lateness guardrail rather than another timeliness rule.** It gets most of the timeliness gain of excluding Low timeliness (1.36× vs 1.34× alone; 1.35× vs 1.33× with the other two parts) while removing a fifth as many validators, and it adds almost no premium. The Low-timeliness exclusion overlaps the reliability one and drops validators that are only mildly late; the tilt rewards something an adversary can copy.
+3. **The 20% cap: the only part that protects against correlated failure**, and it is needed *because* the exclusion pushes picks into Frankfurt. 20% is Alpenglow's own offline allowance; 10% gives a strategic adversary half the picks.
+4. **Together** (figure `c01`): incidents 2.61% → 2.13%, skips 0.73 → 0.68×, lateness 1.54 → 1.35×, largest metro and network ≤ 20% of picks, Frankfurt down on a bad day 15% → 0.015% of blocks failing, for 22% of picks moved; it beats stake weighting in 11 of 12 windows on each quality measure.
+5. **What it costs, stated plainly** (figure `c13`): a strategic 20% adversary gets 28% of picks instead of 20% (premium up to 1.42×). On its own it breaks about 1 in 100,000 blocks (stake weighting: about 1 in 10 billion), and together with a mid-sized group's outage (London) most blocks. Random crashes cost a little more (30% crashed: 6.6e-4 vs 2.7e-4). The pool shrinks from 670 to 524 validators (effective number 99 → 80).
+
+The trade is hub-outage protection and better relays for a bounded adversary premium. Previously proposed: the same rule without the lateness guardrail (incidents 2.16%, lateness 1.44×, 19% moved, adversary 27.8%).
 
 ### How rules are compared without running them on mainnet
 
-A rule changes *who* is picked, not how validators behave, so each rule is replayed on the recorded behavior (`src/compare.py`):
-1. **Rolling backtest.** The rule is built from the previous 80 epochs only (tiers, stake and usual locations at that time) and scored on the next 20 epochs, which it has not seen. Twelve windows step through the history (test epochs 784–1023).
+A rule changes *who* is picked, not how validators behave, so each rule is replayed on the recorded behavior (`src/compare.py`, `src/rotor.py`):
+1. **Rolling backtest.** The rule is built from the previous 80 epochs only (tiers, lateness, stake and usual locations at that time) and scored on the next 20 epochs, which it has not seen. Twelve windows step through the history (test epochs 784–1023).
 2. **Replay of real failures.** For every test epoch, the share of each rule's picks that landed on a validator having an incident that epoch.
-3. **Stress test.** A full outage of each large metro or network, alone and on top of the 20% adversarial stake Alpenglow tolerates. Rotor sends each slice to 64 relays and needs 32 of them correct; relays are drawn with the white paper's PS-P sampling (Alpenglow white paper v1.1, Table 10, Definition 6, section 3.1). Simulated on stake at epoch 1023.
+3. **Rotor success.** For a given set of failed validators, the number of failed relays per slice under PS-P is computed exactly for each random partition, then averaged, so very small probabilities resolve. The model reproduces the white paper's Figure 20 (v1.2, section 6.1: block failure under random crashes of 20/30/40% of stake). Scenarios: random crashes; each large metro or network down, alone and with other stake failing at random; a random and a strategic 20% adversary. Stake at epoch 1023.
 
-Rules compared: stake only (Rotor as designed); stake minus Low reliability; stake with the 20% cap; both (the proposal); equal odds (a reference). Sensitivity: Low cutoff 10/20/30%, cap 10/20%.
+Rules compared: stake only; minus Low reliability; minus Low timeliness; the lateness guardrail; the timeliness tilt; the 20% cap; their combinations (minus Low on either score; each with the cap); the proposal; equal odds. Sensitivity: Low cutoffs 10/20/30%, lateness guardrail 1.5/2/3×, cap 10/20%.
 
 ### Results
 
-| Mean over 12 out-of-sample windows | Stake only | Minus Low | 20% cap | **Proposed** | Equal odds |
-|---|---|---|---|---|---|
-| Picks on a validator with an incident (% per epoch) | 2.61 | 2.08 | 2.64 | **2.16** | 3.78 |
-| Skipped blocks among picks (× network rate) | 0.73 | 0.68 | 0.75 | **0.70** | 0.99 |
-| Vote lateness of picks (× typical) | 1.54 | 1.42 | 1.58 | **1.44** | 1.78 |
-| Largest metro's share of picks (%) | 26.7 | 26.7 | 18.5 | **18.6** | 22.3 |
-| Largest network's share of picks (%) | 28.4 | 28.1 | 19.9 | **20.0** | 14.3 |
-| Picks moved away from stake (%) | 0 | 11.2 | 13.3 | **19.3** | 60.6 |
+| Mean over 12 out-of-sample windows | Stake only | Minus Low | Lateness guardrail | 20% cap | **Proposed** | Equal odds |
+|---|---|---|---|---|---|---|
+| Picks on a validator with an incident (% per epoch) | 2.61 | 2.08 | 2.34 | 2.64 | **2.13** | 3.78 |
+| Skipped blocks among picks (× network rate) | 0.73 | 0.68 | 0.68 | 0.75 | **0.68** | 0.99 |
+| Vote lateness of picks (× typical) | 1.54 | 1.42 | 1.36 | 1.58 | **1.35** | 1.78 |
+| Largest metro's share of picks (%) | 26.7 | 26.7 | 26.6 | 18.5 | **18.3** | 22.3 |
+| Largest network's share of picks (%) | 28.4 | 28.1 | 29.2 | 19.9 | **20.0** | 14.3 |
+| Picks moved away from stake (%) | 0 | 11.2 | 7.6 | 13.3 | **22.2** | 60.6 |
+| Strategic 20% adversary's share of picks (%) | 20.0 | 22.7 | 20.6 | 24.7 | **28.3** | 78.6 |
 
-- **The proposal beats stake weighting out of sample** on incidents in 11 of 12 windows, and on skips and lateness in 11 of 12 (figures `c01`, `c02`). Each half does one job: the exclusion improves quality (alone it is slightly better on incidents, 12 of 12 windows) but leaves concentration untouched; the cap fixes concentration but alone slightly worsens quality.
-- **Stress test** (figure `c03`). A group outage alone never breaks a slice. A Frankfurt or TeraSwitch outage **plus** 20% adversarial stake breaks about 29% of slices under stake weighting. The 20% cap brings the worst case to 1.5–3%: a group at exactly 20% plus a 20% adversary is Alpenglow's own 20 + 20 limit, and the sampling leaves a small tail. A 10% cap brings it to about 0.01%, but moves about 40% of picks.
-- **Replay of real failures** (figure `c07`). The typical epoch improves (median 2.1% → 1.5% of picks on a failing validator), but the worst epochs do not (worst 9.6% → 10.8%). The cap moves picks into mid-sized groups that also failed together: epoch 924 (19 validators on Cherry Servers, about 5.7% of stake, across 5 networks and several metros) and epoch 943 (London, about 3.5%). Grouping networks by provider would target this; it is planned for v4.
-- **Who gives up picks** (figures `c04`, `c05`, final snapshot): Low-reliability validators (12% of stake) get none; Frankfurt validators get 0.79× their stake's share; TeraSwitch validators outside Frankfurt stay at 1.0×; everyone else gets 1.39×. By stake band the change is small (> 1M SOL: 72.3% → 73.6% of picks).
-- **20% cap recommended, 10% as the safer option** (figure `c09`). The 20% cap matches Alpenglow's own 20 + 20 assumption; its worst case (the largest group down plus a 20% adversary) still fails about 3% of slices. A 10% cap cuts that to about 0.02% but moves 42% of picks instead of 19%, and gives back a little reliability (2.29% vs 2.16% of picks on a validator with an incident).
-- **Not sensitive to the 20% cutoffs** (figure `c06`): every exclusion-plus-cap variant beats stake weighting on incidents and concentration.
+- **Out of sample** (figures `c01`, `c02`): the proposal beats stake weighting in 11 of 12 windows on incidents, skips and lateness.
+- **Timeliness rules** (figure `c10`): every timeliness rule beats stake weighting in 12 of 12 windows; the guardrail is the cheapest.
+- **A hub outage on a bad day** (figure `c03`). A group outage alone almost never breaks a block. With Frankfurt down and another 10% of stake failing at random (the replay's worst epochs had about 10% of picks on failing validators), stake weighting loses 15% of blocks and the proposal 0.015%.
+- **Random crashes** (figure `c11`): at 30% crashed stake, block failure is 2.7e-4 under stake weighting, 2.0e-4 without Low reliability, 6.6e-4 under the proposal and about 1.5e-2 with a 10% cap. Flattening the weights removes PS-P's fixed bins for the largest validators, which is where its variance reduction comes from.
+- **Cap before vs after sampling** (figure `c12`): capping the probabilities before PS-P keeps its variance reduction; capping after sampling (trimming a slice's excess relays and replacing them) drifts about 6% of picks off the intended weights and widens the spread of an adversary's relays.
+- **The strategic adversary** (figure `c13`): see the cons above.
+- **Replay of real failures** (figure `c07`): the typical epoch improves (median 2.1% → 1.4% of picks on a failing validator), the worst epochs do not (worst 9.6% → 11.1%). The cap moves picks into mid-sized groups that also failed together: epoch 924 (19 validators on Cherry Servers, about 5.7% of stake, across 5 networks and several metros) and epoch 943 (London). Grouping networks by provider would target this; it is planned for v4.
+- **Who gives up picks** (figures `c04`, `c05`): the 146 excluded validators (14% of stake) get none; Frankfurt validators get 0.84× their stake's share; TeraSwitch validators outside Frankfurt 0.99×; everyone else 1.42×. By stake band the change is about one point.
+- **A 10% cap is not safer** (figure `c09`): it moves 44% of picks and gives a strategic 20% adversary half of them.
+- **Not sensitive to the cutoffs** (figure `c06`): every variant of the proposal (Low cutoff 10/30%, guardrail 1.5/3×) beats stake weighting on incidents and concentration.
 
-**Limits of the comparison:** validators don't react to the rule (no gaming or stake movement is modelled); voting and block production stand in for relaying; network paths between relays are not modelled. Once Alpenglow is live, v4 can check these proxies against real Rotor behavior.
+**Limits of the comparison:** validators don't react to the rule except in the strategic-adversary scenario (no stake movement is modelled); voting and block production stand in for relaying; network paths between relays are not modelled; the white paper does not say how its crashed nodes are chosen (random validators are assumed). Once Alpenglow is live, v4 can check these proxies against real Rotor behavior.
 
 ---
 
