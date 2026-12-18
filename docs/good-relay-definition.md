@@ -134,7 +134,7 @@ Groups with at least 5% of stake (median share over 1004–1023, usual labels):
 - **In raw terms** (medians): High reliability means no incidents (52% never had one) and 1 skip per 1,000 leader slots. Low means an incident in about 9% of epochs (roughly every three weeks), 7 skips per 1,000, and 42 hours of voting lost in incidents over the window.
 - **Few validators are good on everything.** 32 are High on both reliability and timeliness; 10 are High on both and in a small group (0.6% of stake). 298 have no Low tier and are not in a large group (44% of stake).
 - **Reliability is best used as a filter.** Low reliability is firm (97% of resamples of the epochs keep a node there); High is fuzzier (85%), because many validators tie at zero incidents.
-- **Timeliness leans toward stake and hubs.** Larger validators vote less late (Spearman 0.34), even within the same metro and network. One possible cause, untested: stake-weighted quality of service gives larger validators priority when their votes reach the leader. Validators in large groups have a median timeliness percentile of 0.63, against 0.42–0.45 elsewhere: being close to most of the stake helps votes land. Europe votes least late, then North America; Asia and South America most.
+- **Timeliness leans weakly toward stake, and toward hubs.** The relation with stake is weak (Spearman 0.34; stake accounts for about a tenth of the spread) and mostly at the top: 47% of validators above 1M SOL are High, against 10–24% in the smaller bands. It holds within the same metro and network. One possible cause, untested: stake-weighted quality of service gives larger validators priority when their votes reach the leader. Validators in large groups have a median timeliness percentile of 0.63, against 0.42–0.45 elsewhere: being close to most of the stake helps votes land. Europe votes least late, then North America; Asia and South America most.
 - **By client:** plain Agave validators (19) are the least reliable; Jito_BAM and Harmonic the most. Firedancer-family validators are more often Low on reliability (24 of 54) and slightly better on timeliness, though they also hold more stake.
 - **Robust to settings, not to time.** Changing the incident multiple, floor, skip prior, minimum epochs or guardrails keeps 89–100% of validators in their tier, with no High↔Low swaps. But tiers from the last 80 epochs agree with whole-window tiers for only 64% (reliability) and 57% (timeliness) of validators. Resampling shows each validator's values are measured precisely, so this is real change over time; moving or switching client doesn't explain it.
 
@@ -150,14 +150,14 @@ Groups with at least 5% of stake (median share over 1004–1023, usual labels):
 ## 6. Stake as the baseline, and the proposed picking rule
 
 - Stake is **not** a scoring input. Rotor already weights by stake, so we're looking for what goes beyond stake.
-- **How the scores relate to stake** (Spearman, eligible nodes): reliability 0.12, timeliness 0.34 (tier × stake band, Kendall τ: 0.08 and 0.24; figures `t25`, `t26` show each relation as raw score vs stake, tier vs band, and percentile vs percentile). Larger validators vote less late, and the large groups hold 46% of stake. By fixed stake band (< 50k, 50k–200k, 200k–1M, > 1M SOL), Low reliability is 32%, 20%, 23% and 10%; High timeliness is 18%, 10%, 24% and 47%. Below 1M SOL, validators in the large groups are much more timely than others of the same size (figure `c08`).
+- **How the scores relate to stake** (Spearman, eligible nodes): reliability 0.12 (very weak), timeliness 0.34 (weak; tier × stake band, Kendall τ: 0.08 and 0.24; figures `t25`, `t26` show each relation as raw score vs stake, tier vs band, and percentile vs percentile). Larger validators vote less late, and the large groups hold 46% of stake. By fixed stake band (< 50k, 50k–200k, 200k–1M, > 1M SOL), Low reliability is 32%, 20%, 23% and 10%; High timeliness is 18%, 10%, 24% and 47%. Below 1M SOL, validators in the large groups are much more timely than others of the same size (figure `c08`).
 
 ### The rule we propose
 
 **Pick relays in proportion to stake, but exclude Low-reliability validators and cap every metro and every network at 20% of picks.** The findings point here:
 - Low reliability is the firm end of the score, so reliability is used to exclude, not to rank.
 - Two groups (Frankfurt, TeraSwitch) are above Alpenglow's 20% allowance for offline stake.
-- Timeliness already follows stake and favors the hubs, so tilting picks toward timeliness would pull relays back into the hubs.
+- Stake weighting already leans toward the most timely (largest) validators, and timeliness favors the hubs, so tilting picks toward timeliness would pull relays back into the hubs.
 - Almost no validator is best on everything, so the rule changes stake weighting as little as possible.
 
 ### How rules are compared without running them on mainnet

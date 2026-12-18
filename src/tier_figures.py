@@ -460,8 +460,8 @@ def stake_quintiles(s):
         panel_title(a, f"{b.capitalize()} tier by stake (Spearman with stake {rho:.2f})")
         style(a, "stake quintile (134 validators each)", "share of the quintile (%)")
     legend(ax[1], loc="upper left", bbox_to_anchor=(1, 1))
-    finish(fig, "t12_tiers_by_stake.png", "Timeliness tracks stake; reliability barely does",
-           "Larger validators vote less late, even within the same metro and network. Untested guess: stake-weighted QoS "
+    finish(fig, "t12_tiers_by_stake.png", "Timeliness is weakly tied to stake, mostly at the top; reliability barely is",
+           "The largest validators vote less late, even within the same metro and network; below that the link is weak (Spearman 0.34). Untested guess: stake-weighted QoS "
            "gives their votes priority. Reliability is spread evenly across sizes.")
 
 
@@ -856,10 +856,11 @@ def score_vs_stake(s):
                    "Stake weighting alone still gives 12% of picks to Low-reliability validators, which is why the proposed rule "
                    "excludes them directly.")
         else:
-            title = f"Timeliness rises with stake (ρ = {rho:.2f})"
-            sub = ("The same relation three ways. Larger validators vote less late: High timeliness goes from 10–18% below 200k "
-                   "SOL to 47% above 1M. Stake weighting already favors timely relays, so the rule needs no timeliness tilt "
-                   "(which would also pull picks into the hubs).")
+            title = f"Timeliness is weakly related to stake (ρ = {rho:.2f}); the effect sits above 1M SOL"
+            sub = ("The same relation three ways. Stake accounts for only about a tenth of the spread in timeliness, and the rise is not "
+                   "steady: High timeliness is 18% below 50k SOL, 10% at 50k–200k, 24% at 200k–1M and 47% above 1M. Stake "
+                   "weighting already leans toward the most timely (largest) validators, so the rule adds no timeliness tilt, "
+                   "which would also pull picks into the hubs.")
         finish(fig, f"t{i}_{block}_vs_stake.png", title, sub,
                "Spearman is the same on raw values and percentiles (it uses ranks); Pearson differs")
     (config.tiers_dir() / "score_vs_stake.json").write_text(json.dumps(out, indent=1) + "\n")

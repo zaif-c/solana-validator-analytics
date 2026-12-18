@@ -267,9 +267,9 @@ def stake_bands(sc):
     panel_title(a, "Timeliness within stake bands")
     style(a, "stake (SOL)", "median timeliness percentile")
     legend(a, loc="upper left")
-    save(fig, "c08_stake_bands.png", "Stake predicts timeliness, not reliability; below 1M SOL, hubs are more timely",
+    save(fig, "c08_stake_bands.png", "Stake is weakly tied to timeliness, barely to reliability; below 1M SOL, hubs are more timely",
          "Fixed stake bands. Reliability is spread across sizes (only the smallest band has notably more Low), so stake weighting "
-         "does not buy reliability; timeliness rises with stake. Below 1M SOL, validators in the large groups are much more timely "
+         "does not buy reliability; timeliness is weakly related to stake, mostly through the largest band. Below 1M SOL, validators in the large groups are much more timely "
          "than others of the same size, so part of the timeliness edge is location; among the largest validators it reverses.")
 
 
