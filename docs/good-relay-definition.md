@@ -127,7 +127,7 @@ Groups with at least 5% of stake (median share over 1004–1023, usual labels):
 
 - 81 validators hit a reliability guardrail; 77 of them were already in the bottom 20%.
 - **Amsterdam sits on the 20% line.** Depending on how the usual location is chosen it measures 18.7–20.7%. A single validator with 2.1% of stake spent exactly half of the 20 epochs in each of Frankfurt and Amsterdam. It is flagged medium and marked near the line (66 validators).
-- Networks are ASNs. A provider can run several: Cherry Servers holds 12.6% of stake across 7 ASNs, none above 5%. Counting a provider as one group is a possible future area, like exposure to a single datacenter (metro × network).
+- Networks are ASNs. A provider can run several: Cherry Servers holds 12.6% of stake across 7 ASNs, none above 5%. Counting a provider as one group is planned for v4. Exposure to a single datacenter (metro × network) is a possible future area.
 - Validators that left before 1023 scored lower than the final pool on both reliability and timeliness.
 
 **What the tiers say.**
@@ -147,16 +147,47 @@ Groups with at least 5% of stake (median share over 1004–1023, usual labels):
 
 ---
 
-## 6. Stake as the baseline
+## 6. Stake as the baseline, and the proposed picking rule
 
 - Stake is **not** a scoring input. Rotor already weights by stake, so we're looking for what goes beyond stake.
-- **How the scores relate to stake** (Spearman, eligible nodes): reliability 0.12, timeliness 0.34. Larger validators vote less late, and the large groups hold 46% of stake.
-- **Still to come:**
-  - tier × stake-band tables, and the share of stake in each tier;
-  - the expected share of relay picks by metro, network and client, and the share of picks landing on Low-tier validators, under several picking rules: stake only (Rotor as designed); stake excluding Low reliability; stake with a cap on any metro or network; the exclusion and the cap together; equal odds (a reference point);
-  - **diversity of the picked set** under each rule: the expected share of picks in the largest metro and network, and how often a single metro or network outage would remove more than a set share of a slice's relays;
-  - timeliness within stake bands, since part of it tracks stake.
-  - an **out-of-sample check**: build each rule from tiers on the first half of the window (703–863) and judge the relays it picks on the second half (864–1023).
+- **How the scores relate to stake** (Spearman, eligible nodes): reliability 0.12, timeliness 0.34 (tier × stake band, Kendall τ: 0.08 and 0.24; figures `t25`, `t26` show each relation as raw score vs stake, tier vs band, and percentile vs percentile). Larger validators vote less late, and the large groups hold 46% of stake. By fixed stake band (< 50k, 50k–200k, 200k–1M, > 1M SOL), Low reliability is 32%, 20%, 23% and 10%; High timeliness is 18%, 10%, 24% and 47%. Below 1M SOL, validators in the large groups are much more timely than others of the same size (figure `c08`).
+
+### The rule we propose
+
+**Pick relays in proportion to stake, but exclude Low-reliability validators and cap every metro and every network at 20% of picks.** The findings point here:
+- Low reliability is the firm end of the score, so reliability is used to exclude, not to rank.
+- Two groups (Frankfurt, TeraSwitch) are above Alpenglow's 20% allowance for offline stake.
+- Timeliness already follows stake and favors the hubs, so tilting picks toward timeliness would pull relays back into the hubs.
+- Almost no validator is best on everything, so the rule changes stake weighting as little as possible.
+
+### How rules are compared without running them on mainnet
+
+A rule changes *who* is picked, not how validators behave, so each rule is replayed on the recorded behavior (`src/compare.py`):
+1. **Rolling backtest.** The rule is built from the previous 80 epochs only (tiers, stake and usual locations at that time) and scored on the next 20 epochs, which it has not seen. Twelve windows step through the history (test epochs 784–1023).
+2. **Replay of real failures.** For every test epoch, the share of each rule's picks that landed on a validator having an incident that epoch.
+3. **Stress test.** A full outage of each large metro or network, alone and on top of the 20% adversarial stake Alpenglow tolerates. Rotor sends each slice to 64 relays and needs 32 of them correct; relays are drawn with the white paper's PS-P sampling (Alpenglow white paper v1.1, Table 10, Definition 6, section 3.1). Simulated on stake at epoch 1023.
+
+Rules compared: stake only (Rotor as designed); stake minus Low reliability; stake with the 20% cap; both (the proposal); equal odds (a reference). Sensitivity: Low cutoff 10/20/30%, cap 10/20%.
+
+### Results
+
+| Mean over 12 out-of-sample windows | Stake only | Minus Low | 20% cap | **Proposed** | Equal odds |
+|---|---|---|---|---|---|
+| Picks on a validator with an incident (% per epoch) | 2.61 | 2.08 | 2.64 | **2.16** | 3.78 |
+| Skipped blocks among picks (× network rate) | 0.73 | 0.68 | 0.75 | **0.70** | 0.99 |
+| Vote lateness of picks (× typical) | 1.54 | 1.42 | 1.58 | **1.44** | 1.78 |
+| Largest metro's share of picks (%) | 26.7 | 26.7 | 18.5 | **18.6** | 22.3 |
+| Largest network's share of picks (%) | 28.4 | 28.1 | 19.9 | **20.0** | 14.3 |
+| Picks moved away from stake (%) | 0 | 11.2 | 13.3 | **19.3** | 60.6 |
+
+- **The proposal beats stake weighting out of sample** on incidents in 11 of 12 windows, and on skips and lateness in 11 of 12 (figures `c01`, `c02`). Each half does one job: the exclusion improves quality (alone it is slightly better on incidents, 12 of 12 windows) but leaves concentration untouched; the cap fixes concentration but alone slightly worsens quality.
+- **Stress test** (figure `c03`). A group outage alone never breaks a slice. A Frankfurt or TeraSwitch outage **plus** 20% adversarial stake breaks about 29% of slices under stake weighting. The 20% cap brings the worst case to 1.5–3%: a group at exactly 20% plus a 20% adversary is Alpenglow's own 20 + 20 limit, and the sampling leaves a small tail. A 10% cap brings it to about 0.01%, but moves about 40% of picks.
+- **Replay of real failures** (figure `c07`). The typical epoch improves (median 2.1% → 1.5% of picks on a failing validator), but the worst epochs do not (worst 9.6% → 10.8%). The cap moves picks into mid-sized groups that also failed together: epoch 924 (19 validators on Cherry Servers, about 5.7% of stake, across 5 networks and several metros) and epoch 943 (London, about 3.5%). Grouping networks by provider would target this; it is planned for v4.
+- **Who gives up picks** (figures `c04`, `c05`, final snapshot): Low-reliability validators (12% of stake) get none; Frankfurt validators get 0.79× their stake's share; TeraSwitch validators outside Frankfurt stay at 1.0×; everyone else gets 1.39×. By stake band the change is small (> 1M SOL: 72.3% → 73.6% of picks).
+- **20% cap recommended, 10% as the safer option** (figure `c09`). The 20% cap matches Alpenglow's own 20 + 20 assumption; its worst case (the largest group down plus a 20% adversary) still fails about 3% of slices. A 10% cap cuts that to about 0.02% but moves 42% of picks instead of 19%, and gives back a little reliability (2.29% vs 2.16% of picks on a validator with an incident).
+- **Not sensitive to the 20% cutoffs** (figure `c06`): every exclusion-plus-cap variant beats stake weighting on incidents and concentration.
+
+**Limits of the comparison:** validators don't react to the rule (no gaming or stake movement is modelled); voting and block production stand in for relaying; network paths between relays are not modelled. Once Alpenglow is live, v4 can check these proxies against real Rotor behavior.
 
 ---
 

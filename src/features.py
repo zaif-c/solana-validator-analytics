@@ -86,13 +86,11 @@ def exposure_groups(pop: pd.DataFrame, last: int) -> pd.DataFrame:
     return out
 
 
-def node_features(panel: pd.DataFrame, first: int | None = None, last: int | None = None) -> pd.DataFrame:
-    """One row per node in the population for epochs first..last (default: the whole window)."""
-    first = config.EPOCH_FIRST if first is None else first
-    last = config.EPOCH_LAST if last is None else last
+def epoch_rows(panel: pd.DataFrame, first: int, last: int) -> pd.DataFrame:
+    """Population rows for epochs first..last with the per-epoch inputs of the features:
+    incident (0/1), rel_loss, rel_late and expected_skips, each against that epoch's network."""
     pop = panel[panel["in_population"].astype(bool) & panel["epoch"].between(first, last)].copy()
     ep = pop["epoch"]
-
     # Credit loss (on-chain efficiency), epoch-relative.
     loss = 1 - pop["vote_credit_efficiency"]
     epoch_median_loss = loss.groupby(ep).transform("median")
@@ -108,6 +106,15 @@ def node_features(panel: pd.DataFrame, first: int | None = None, last: int | Non
     skipped = pop["skipped_slots"].astype(float)
     net_rate = skipped.groupby(ep).transform("sum") / leader.groupby(ep).transform("sum")
     pop["expected_skips"] = leader * net_rate
+
+    return pop
+
+
+def node_features(panel: pd.DataFrame, first: int | None = None, last: int | None = None) -> pd.DataFrame:
+    """One row per node in the population for epochs first..last (default: the whole window)."""
+    first = config.EPOCH_FIRST if first is None else first
+    last = config.EPOCH_LAST if last is None else last
+    pop = epoch_rows(panel, first, last)
 
     g = pop.groupby("node_id")
     f = pd.DataFrame({

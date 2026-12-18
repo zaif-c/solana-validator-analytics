@@ -1,4 +1,4 @@
-"""Run the v3 pipeline: panel -> checks -> history -> features -> tiers -> tier_figures.
+"""Run the v3 pipeline: panel -> checks -> history -> features -> tiers -> tier_figures -> compare.
 
 Downloading is a separate, explicit step (`python -m src.fetch`), so the analysis
 always runs on the frozen files pinned by data/manifest/trillium.json.
@@ -19,9 +19,9 @@ import hashlib
 import json
 from pathlib import Path
 
-from src import checks, config, features, fetch, history, panel, tier_figures, tiers
+from src import checks, compare, config, features, fetch, history, panel, tier_figures, tiers
 
-STAGES = ["panel", "checks", "history", "features", "tiers", "tier_figures"]
+STAGES = ["panel", "checks", "history", "features", "tiers", "tier_figures", "compare"]
 SRC = Path(__file__).resolve().parent
 DEPENDS = {
     "panel": ["panel.py", "config.py"],
@@ -30,6 +30,7 @@ DEPENDS = {
     "features": ["features.py", "config.py"],
     "tiers": ["tiers.py", "features.py", "config.py"],
     "tier_figures": ["tier_figures.py", "tiers.py", "features.py", "config.py"],
+    "compare": ["compare.py", "compare_figures.py", "tier_figures.py", "tiers.py", "features.py", "config.py"],
 }
 
 
@@ -70,7 +71,7 @@ def main() -> None:
         fetch.run()
     run = {"panel": panel.build, "checks": checks.run, "history": history.run,
            "features": features.build, "tiers": tiers.run,
-           "tier_figures": tier_figures.run}
+           "tier_figures": tier_figures.run, "compare": compare.run}
     force_from = STAGES.index(a.refresh) if a.refresh else len(STAGES)
     stale = False
     for i, stage in enumerate(STAGES):

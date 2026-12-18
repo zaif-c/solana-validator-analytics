@@ -40,7 +40,7 @@ Each version has its own branch:
 - **Unit:** the validator node, followed across epochs even when it changes keys.
 - **Deliverables:**
   1. **Descriptive history:** how the validator set, its stake concentration (by country, metro, network and client) and its reliability changed. **Done:** [the report](reports/v3-descriptive-history.md).
-  2. **Relay tiers:** two scores for each validator (reliability and timeliness), each cut into High / Middle / Low tiers, plus a flag for how large a shared-failure group (metro or network) it sits in. Always compared against plain stake-proportional picking. **In progress:** scores and tiers are built ([how they're defined](docs/good-relay-definition.md)); the comparison with stake and the report are next.
+  2. **Relay tiers:** two scores for each validator (reliability and timeliness), each cut into High / Middle / Low tiers, plus a flag for how large a shared-failure group (metro or network) it sits in. Always compared against plain stake-proportional picking. **Built:** scores, tiers and the comparison with stake ([definitions and results](docs/good-relay-definition.md)); the report is next. **Proposed rule:** pick by stake, but exclude Low-reliability validators and cap every metro and network at 20% of picks. Replayed on epochs it was not built from, it puts fewer picks on failing validators in 11 of 12 test windows and cuts the worst-case outage risk about tenfold, for 19% of picks moved away from stake. A 10% cap is the safer option: it all but removes the worst-case risk, but moves about 42% of picks.
   3. **Validator types:** clustering validators on the same features, to describe kinds of validators rather than rank them. **Planned.**
 - **The underlying question:** stake weighting is a security property, not only a fairness rule. Any non-stake signal used to pick relays can be gamed, or can pull relays into a few hubs. How much does picking on more than stake gain, for the security and decentralization it gives up?
 
@@ -48,11 +48,11 @@ Each version has its own branch:
 
 | Path | Contents |
 |---|---|
-| [`reports/`](reports/) | The report and its 15 figures |
+| [`reports/`](reports/) | The descriptive-history report and its 15 figures; figures for the relay scores (`figures/tiers/`) and the stake comparison (`figures/compare/`) |
 | [`docs/panel-dictionary.md`](docs/panel-dictionary.md) | Every column of the analysis table: source, derivation, units, what a blank means |
 | [`docs/trillium-data-reference.md`](docs/trillium-data-reference.md) | The source data: fields, which epochs have which fields, known data problems, license |
 | [`docs/good-relay-definition.md`](docs/good-relay-definition.md) | What makes a good relay, the scores, tiers and exposure flag, and first results |
-| [`src/`](src/) | The pipeline, one module per stage: `fetch` → `panel` → `checks` → `history` → `features` → `tiers` (relay scores, in progress). `pipeline` runs them in order; `config` holds every setting. |
+| [`src/`](src/) | The pipeline, one module per stage: `fetch` → `panel` → `checks` → `history` → `features` → `tiers` (relay scores) → `tier_figures` → `compare` (picking rules vs stake). `pipeline` runs them in order; `config` holds every setting. |
 | [`tests/`](tests/) | Tests on synthetic data that reproduce the source's known problems |
 | [`data/manifest/`](data/manifest/) | Pins the exact version of the data analyzed (checksums and upstream ETags) |
 

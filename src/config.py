@@ -113,6 +113,22 @@ INCIDENT_GUARDRAIL = 0.10     # incident in > 10% of a node's epochs -> Low reli
 EXPOSURE_LINES = (0.05, 0.20)
 EXPOSURE_FLAGS = ("small", "medium", "large")
 
+# --- Stake comparison (decision #50). Picking rules are replayed on the recorded history.
+COMPARE_LOOKBACK = 80              # build a rule from the previous 80 epochs (tiers, stake, usual labels)
+COMPARE_TEST = 20                  # ...and score it on the next 20 epochs; windows step by COMPARE_TEST
+COMPARE_CAP = 0.20                 # proposed cap on any metro's and any network's share of picks
+COMPARE_CAP_SENSITIVITY = (0.10, 0.20)
+COMPARE_LOW_CUTOFFS = (0.10, 0.20, 0.30)   # "Low reliability" = bottom share of the score (plus guardrails)
+STAKE_BANDS_SOL = (0, 50_000, 200_000, 1_000_000, float("inf"))
+STAKE_BAND_LABELS = ("< 50k", "50k–200k", "200k–1M", "> 1M")
+# Rotor (Alpenglow white paper v1.1, Table 10 and Definition 6): 64 relays per slice, any 32 shreds
+# rebuild it, and a slice gets through if at least 32 of its relays are correct. Relays per slice are
+# drawn with PS-P partition sampling (section 3.1).
+ROTOR_RELAYS = 64
+ROTOR_NEEDED = 32
+ADVERSARY_SHARE = 0.20             # Alpenglow's "20+20": 20% adversarial stake (+ 20% offline)
+PSP_SLICES = 20_000                # Monte Carlo slices per rule in the stress test
+
 # --- Validation thresholds (decision #27). They raise flags or stop; they never change data.
 MISSING_STAKE_FLAG = 0.01          # (a) flag epoch if > 1% of population stake lacks a metric
 UNMAPPED_CLIENT_STAKE_STOP = 0.005 # (b) stop if > 0.5% of stake runs an unmapped client name
@@ -208,6 +224,10 @@ def features_path() -> Path:
 
 def tiers_dir() -> Path:
     return processed_dir() / "tiers"
+
+
+def compare_dir() -> Path:
+    return processed_dir() / "compare"
 
 
 def reports_dir() -> Path:

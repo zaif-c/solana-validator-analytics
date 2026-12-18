@@ -55,15 +55,16 @@ def panel_title(ax, text):
     ax.set_title(text, loc="left", fontsize=10, color=TEXT, fontweight="bold", pad=8)
 
 
-def finish(fig, name, title, subtitle, note=""):
+def finish(fig, name, title, subtitle, note="", folder=None):
     fig.suptitle(title, x=0.01, y=0.995, ha="left", fontsize=12.5, color=TEXT, fontweight="bold")
     width = int(fig.get_figwidth() * 14)
     fig.text(0.01, 0.94, textwrap.fill(subtitle, width), ha="left", va="top", fontsize=9, color=TEXT2, linespacing=1.4)
     foot = f"Epochs {config.EPOCH_FIRST}-{config.EPOCH_LAST}. " + config.CREDIT_LINE + (f"   ·   {note}" if note else "")
     fig.text(0.01, 0.008, foot, ha="left", fontsize=7.5, color=TEXT2)
     fig.tight_layout(rect=(0, 0.03, 1, 0.9))
-    out_dir().mkdir(parents=True, exist_ok=True)
-    fig.savefig(out_dir() / name, dpi=150, facecolor="white")
+    folder = folder or out_dir()
+    folder.mkdir(parents=True, exist_ok=True)
+    fig.savefig(folder / name, dpi=150, facecolor="white")
     plt.close(fig)
 
 
@@ -122,7 +123,8 @@ def pct(s):
 
 
 def legend(ax, **kw):
-    ax.legend(frameon=False, fontsize=8.5, **kw)
+    kw.setdefault("fontsize", 8.5)
+    ax.legend(frameon=False, **kw)
 
 
 # --- 1. score distributions ---------------------------------------------------------------------
@@ -794,6 +796,76 @@ def largest_ten(s):
            "none is Low on reliability, and several share Frankfurt.")
 
 
+def score_vs_stake(s):
+    """Each score against stake, three ways: raw score vs SOL, tier vs stake band, percentile vs percentile."""
+    from matplotlib.ticker import FixedLocator, FuncFormatter, NullFormatter
+    from scipy.stats import kendalltau, spearmanr
+
+    band = pd.cut(s["stake_sol"], config.STAKE_BANDS_SOL, labels=config.STAKE_BAND_LABELS, right=False)
+    out = {}
+    for i, block in enumerate(("reliability", "timeliness"), start=25):
+        fig, ax = plt.subplots(1, 3, figsize=(16.5, 5), gridspec_kw={"width_ratios": [1.15, 1, 1.15]})
+        size = 10
+        a = ax[0]
+        rho, r = fit_line(a, s["stake_sol"], s[f"{block}_score"], logx=True)
+        a.xaxis.set_major_locator(FixedLocator([1e3, 1e4, 1e5, 1e6, 1e7]))
+        a.xaxis.set_major_formatter(FuncFormatter(lambda v, _: {1e3: "1k", 1e4: "10k", 1e5: "100k", 1e6: "1M", 1e7: "10M"}.get(v, "")))
+        a.xaxis.set_minor_formatter(NullFormatter())
+        panel_title(a, "Raw score vs stake")
+        style(a, "stake at epoch 1023 (SOL, log scale)", f"{block} score (higher = better)", grid=None)
+        out[f"{block}_raw"] = {"spearman": round(float(rho), 3), "pearson_log_stake": round(float(r), 3)}
+
+        a = ax[1]
+        d = s[[f"{block}_tier"]].assign(band=band).dropna()
+        ct = pd.crosstab(d["band"], d[f"{block}_tier"]).reindex(index=config.STAKE_BAND_LABELS, columns=ORDER, fill_value=0)
+        pct_ = ct.div(ct.sum(axis=1), axis=0) * 100
+        a.imshow(pct_.values, cmap="Blues", vmin=0, vmax=80, aspect="auto")
+        for yy in range(ct.shape[0]):
+            for xx in range(ct.shape[1]):
+                v = pct_.values[yy, xx]
+                a.text(xx, yy, f"{v:.0f}%\n({ct.values[yy, xx]})", ha="center", va="center", fontsize=8.5,
+                       color="white" if v > 45 else TEXT)
+        a.set_xticks(range(3), ORDER)
+        a.set_yticks(range(len(ct)), [f"{b} SOL" for b in ct.index])
+        a.tick_params(colors=TEXT2, length=0)
+        for sp in a.spines.values():
+            sp.set_visible(False)
+        codes_t = d[f"{block}_tier"].map({"Low": 0, "Middle": 1, "High": 2})
+        codes_b = d["band"].cat.codes
+        tau = kendalltau(codes_b, codes_t).statistic
+        rho_t = spearmanr(codes_b, codes_t).statistic
+        a.set_xlabel(f"{block} tier", color=TEXT2, fontsize=9)
+        panel_title(a, f"Tier vs stake band (Kendall τ = {tau:.2f}, Spearman {rho_t:.2f})")
+        out[f"{block}_tier_band"] = {"kendall_tau_b": round(float(tau), 3), "spearman": round(float(rho_t), 3),
+                                     "row_pct": pct_.round(1).to_dict(orient="index")}
+
+        a = ax[2]
+        rho_p, r_p = fit_line(a, pct(s["stake_sol"]), s[f"{block}_pct"])
+        a.set_xlim(0, 1)
+        a.set_ylim(0, 1)
+        for v in (0.2, 0.8):
+            a.axhline(v, color="#9e9e9e", lw=0.8, ls="--")
+        panel_title(a, "Percentile vs percentile")
+        style(a, "stake percentile among the 670", f"{block} percentile (dashed: tier cutoffs)", grid=None)
+        out[f"{block}_pct"] = {"spearman": round(float(rho_p), 3), "pearson": round(float(r_p), 3)}
+
+        if block == "reliability":
+            title = f"Reliability barely depends on stake (ρ = {rho:.2f})"
+            sub = ("The same relation three ways. Bigger validators are only slightly more reliable: Low is 32% of the smallest band, "
+                   "20–23% of the middle bands and 10% above 1M SOL, while High is about 20% everywhere but the smallest band. "
+                   "Stake weighting alone still gives 12% of picks to Low-reliability validators, which is why the proposed rule "
+                   "excludes them directly.")
+        else:
+            title = f"Timeliness rises with stake (ρ = {rho:.2f})"
+            sub = ("The same relation three ways. Larger validators vote less late: High timeliness goes from 10–18% below 200k "
+                   "SOL to 47% above 1M. Stake weighting already favors timely relays, so the rule needs no timeliness tilt "
+                   "(which would also pull picks into the hubs).")
+        finish(fig, f"t{i}_{block}_vs_stake.png", title, sub,
+               "Spearman is the same on raw values and percentiles (it uses ranks); Pearson differs")
+    (config.tiers_dir() / "score_vs_stake.json").write_text(json.dumps(out, indent=1) + "\n")
+    return out
+
+
 def run():
     plt.rcParams.update({"font.family": "sans-serif", "font.size": 9})
     s = pd.read_parquet(config.tiers_dir() / "scores.parquet")
@@ -817,6 +889,7 @@ def run():
     tier_meaning(s)
     elite_funnel(s)
     largest_ten(s)
+    score_vs_stake(s)
     print(f"tier figures: {len(list(out_dir().glob('*.png')))} written -> {out_dir()}")
 
 
